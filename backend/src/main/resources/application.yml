@@ -29,12 +29,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
-  metrics:
-    distribution:
-      percentiles-histogram:
-        ai_design_ai_call_duration_seconds: true
-        http.server.requests: true
+        include: health,info
 
 app:
   jwt:
@@ -54,9 +49,9 @@ app:
     image:
       base-url: ${AI_IMAGE_BASE_URL:}
       api-key: ${AI_IMAGE_API_KEY:}
-      model: ${AI_IMAGE_MODEL:nano-banana-2}
-      protocol: ${AI_IMAGE_PROTOCOL:CUSTOM}
-      timeout-ms: ${AI_IMAGE_TIMEOUT_MS:90000}
+      model: ${AI_IMAGE_MODEL:qwen-image-3.0}
+      protocol: ${AI_IMAGE_PROTOCOL:OPENAI}
+      timeout-ms: ${AI_IMAGE_TIMEOUT_MS:180000}
   payment:
     mode: ${PAYMENT_MODE:sandbox}
     callback-secret: ${PAYMENT_CALLBACK_SECRET:sandbox-payment-hmac-secret}

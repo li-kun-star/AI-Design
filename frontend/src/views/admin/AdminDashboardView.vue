@@ -3,7 +3,7 @@
     <div class="toolbar">
       <div>
         <h3>运营监控看板</h3>
-        <p class="subtitle">数据来源：ai_call_logs 事务记录，与 Prometheus / Grafana 实时指标联动</p>
+        <p class="subtitle">数据来源：ai_call_logs 事务记录与平台业务统计</p>
       </div>
       <div class="toolbar-actions">
         <el-radio-group v-model="range" @change="loadMetrics">
@@ -12,7 +12,6 @@
           <el-radio-button value="30d">近 30 天</el-radio-button>
         </el-radio-group>
         <el-button @click="loadMetrics">刷新</el-button>
-        <a class="grafana-link" :href="grafanaUrl" target="_blank" rel="noopener">打开 Grafana 监控面板</a>
       </div>
     </div>
 
@@ -79,10 +78,8 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import { fetchDashboardMetrics, type DashboardRange } from '@/api/admin'
-import { extractErrorMessage } from '@/api/client'
+import { extractErrorMessage, isSessionExpiredError } from '@/api/client'
 import type { AiCapability, DashboardMetrics } from '@/types/api'
-
-const grafanaUrl = 'http://localhost:3000'
 
 const range = ref<DashboardRange>('today')
 const metrics = ref<DashboardMetrics | null>(null)
@@ -105,7 +102,9 @@ async function loadMetrics() {
     await nextTick()
     renderChart()
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '加载看板数据失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '加载看板数据失败'))
+    }
   } finally {
     loading.value = false
   }
@@ -194,14 +193,6 @@ function capabilityLabel(capability: AiCapability): string {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-.grafana-link {
-  font-size: 13px;
-  color: #4f46e5;
-  text-decoration: none;
-}
-.grafana-link:hover {
-  text-decoration: underline;
 }
 .kpi-row {
   margin-bottom: 16px;

@@ -17,6 +17,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Base64;
@@ -27,8 +28,8 @@ import java.util.Map;
 @Component
 public class AiImageClient {
 
-    private static final int GEMINI_MAX_EDGE = 1024;
-    private static final int GEMINI_MAX_BYTES = 2 * 1024 * 1024;
+    private static final int INPUT_MAX_EDGE = 1024;
+    private static final int INPUT_MAX_BYTES = 2 * 1024 * 1024;
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -42,9 +43,9 @@ public class AiImageClient {
             ObjectMapper objectMapper,
             @Value("${app.ai.image.base-url:}") String baseUrl,
             @Value("${app.ai.image.api-key:}") String apiKey,
-            @Value("${app.ai.image.model:nano-banana-2}") String model,
-            @Value("${app.ai.image.protocol:CUSTOM}") String protocol,
-            @Value("${app.ai.image.timeout-ms:90000}") int timeoutMs) {
+            @Value("${app.ai.image.model:qwen-image-3.0}") String model,
+            @Value("${app.ai.image.protocol:OPENAI}") String protocol,
+            @Value("${app.ai.image.timeout-ms:180000}") int timeoutMs) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(timeoutMs))
                 .build();
@@ -55,7 +56,7 @@ public class AiImageClient {
         this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.model = model == null ? "" : model.trim();
-        this.protocol = protocol == null ? "CUSTOM" : protocol.trim();
+        this.protocol = protocol == null ? "OPENAI" : protocol.trim();
     }
 
     public byte[] applyStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
@@ -64,9 +65,11 @@ public class AiImageClient {
                     "AI image style transfer service is not configured");
         }
         try {
-            byte[] result = "GEMINI".equalsIgnoreCase(protocol)
-                    ? applyGeminiStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt)
-                    : applyCustomStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
+            byte[] result = switch (protocol.toUpperCase(Locale.ROOT)) {
+                case "GEMINI" -> applyGeminiStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
+                case "OPENAI" -> applyOpenAiStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
+                default -> applyCustomStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
+            };
             return toPng(result);
         } catch (DomainException ex) {
             throw ex;
@@ -98,13 +101,98 @@ public class AiImageClient {
         return Base64.getDecoder().decode(response.imageBase64());
     }
 
+    private byte[] applyOpenAiStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
+        String prompt = buildStylePrompt(stylePrompt);
+        PreparedImage prepared;
+        try {
+            prepared = prepareInputImage(sourceImageBytes, sourceExtension);
+        } catch (IOException ex) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to process the source image");
+        }
+
+        String dataUri = "data:" + prepared.mimeType() + ";base64,"
+                + Base64.getEncoder().encodeToString(prepared.bytes());
+
+        Map<String, Object> body = Map.of(
+                "model", model,
+                "prompt", prompt,
+                "image", dataUri
+        );
+
+        byte[] payload;
+        try {
+            payload = objectMapper.writeValueAsBytes(body);
+        } catch (Exception ex) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to build AI image request");
+        }
+
+        String endpoint = baseUrl.endsWith("/images/generations")
+                ? baseUrl
+                : baseUrl + "/images/generations";
+
+        byte[] raw = restClient.post()
+                .uri(URI.create(endpoint))
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + apiKey)
+                .body(payload)
+                .exchange((request, response) -> {
+                    int status = response.getStatusCode().value();
+                    byte[] responseBytes = response.getBody().readAllBytes();
+                    if (status >= 400) {
+                        throw DomainException.badGateway("AI_IMAGE_SERVICE_ERROR",
+                                "AI image service returned HTTP " + status);
+                    }
+                    return responseBytes;
+                });
+
+        if (raw == null || raw.length == 0) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned empty response");
+        }
+
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(raw);
+        } catch (Exception ex) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to parse AI image response");
+        }
+
+        for (JsonNode item : root.path("data")) {
+            String b64 = item.path("b64_json").asText("");
+            if (!b64.isBlank()) {
+                return Base64.getDecoder().decode(b64);
+            }
+            String imageUrl = item.path("url").asText("");
+            if (!imageUrl.isBlank()) {
+                return downloadImage(imageUrl);
+            }
+        }
+        throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned no image output");
+    }
+
+    private byte[] downloadImage(String imageUrl) {
+        byte[] bytes = restClient.get()
+                .uri(URI.create(imageUrl))
+                .exchange((request, response) -> {
+                    int status = response.getStatusCode().value();
+                    byte[] responseBytes = response.getBody().readAllBytes();
+                    if (status >= 400) {
+                        throw DomainException.badGateway("AI_IMAGE_SERVICE_ERROR",
+                                "Failed to download generated image (HTTP " + status + ")");
+                    }
+                    return responseBytes;
+                });
+        if (bytes == null || bytes.length == 0) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Generated image URL returned empty body");
+        }
+        return bytes;
+    }
+
     private byte[] applyGeminiStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
-        String prompt = "请以这张图片为基础进行风格迁移：保持原图的构图、主体位置与画面比例不变，"
-                + "只改变艺术风格与质感。风格要求：" + stylePrompt + "。直接输出处理后的图片。";
+        String prompt = buildStylePrompt(stylePrompt);
 
         PreparedImage prepared;
         try {
-            prepared = prepareGeminiInput(sourceImageBytes, sourceExtension);
+            prepared = prepareInputImage(sourceImageBytes, sourceExtension);
         } catch (IOException ex) {
             throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to process the source image");
         }
@@ -163,7 +251,12 @@ public class AiImageClient {
         throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned no image output");
     }
 
-    private PreparedImage prepareGeminiInput(byte[] sourceImageBytes, String sourceExtension) throws IOException {
+    private String buildStylePrompt(String stylePrompt) {
+        return "请以这张图片为基础进行风格迁移：保持原图的构图、主体位置与画面比例不变，"
+                + "只改变艺术风格与质感。风格要求：" + stylePrompt + "。直接输出处理后的图片。";
+    }
+
+    private PreparedImage prepareInputImage(byte[] sourceImageBytes, String sourceExtension) throws IOException {
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(sourceImageBytes));
         if (image == null) {
             return new PreparedImage(sourceImageBytes, mimeType(sourceExtension));
@@ -171,11 +264,11 @@ public class AiImageClient {
         int width = image.getWidth();
         int height = image.getHeight();
         int longestEdge = Math.max(width, height);
-        if (longestEdge <= GEMINI_MAX_EDGE && sourceImageBytes.length <= GEMINI_MAX_BYTES) {
+        if (longestEdge <= INPUT_MAX_EDGE && sourceImageBytes.length <= INPUT_MAX_BYTES) {
             return new PreparedImage(sourceImageBytes, mimeType(sourceExtension));
         }
 
-        double scale = Math.min(1.0, (double) GEMINI_MAX_EDGE / longestEdge);
+        double scale = Math.min(1.0, (double) INPUT_MAX_EDGE / longestEdge);
         int targetWidth = Math.max(1, (int) Math.round(width * scale));
         int targetHeight = Math.max(1, (int) Math.round(height * scale));
         BufferedImage rgb = new BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_INT_RGB);

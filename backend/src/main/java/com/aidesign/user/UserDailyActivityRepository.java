@@ -19,6 +19,4 @@ public interface UserDailyActivityRepository extends JpaRepository<UserDailyActi
 
     @Query("SELECT a.activeDate, COUNT(a.userId) FROM UserDailyActivity a WHERE a.activeDate >= :startDate AND a.activeDate <= :endDate GROUP BY a.activeDate ORDER BY a.activeDate ASC")
     List<Object[]> countDailyDauInRange(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
-
-    long countByActiveDate(LocalDate activeDate);
 }

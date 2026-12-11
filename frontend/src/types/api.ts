@@ -34,6 +34,11 @@ export interface AdminAuthResponse {
   username: string
 }
 
+export interface AdminProfile {
+  id: number
+  username: string
+}
+
 export interface StyleTemplate {
   id: number
   name: string

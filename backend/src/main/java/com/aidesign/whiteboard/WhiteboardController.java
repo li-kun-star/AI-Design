@@ -12,7 +12,6 @@ import com.aidesign.work.WorkRepository;
 import com.aidesign.work.WorkService;
 import com.aidesign.work.WorkType;
 import com.aidesign.work.dto.WorkDto;
-import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -46,7 +45,6 @@ public class WhiteboardController {
     private final StorageService storageService;
     private final WorkRepository workRepository;
     private final WorkService workService;
-    private final MeterRegistry meterRegistry;
 
     public WhiteboardController(
             WhiteboardRoomRepository roomRepository,
@@ -54,15 +52,13 @@ public class WhiteboardController {
             WhiteboardWebSocketHandler wsHandler,
             StorageService storageService,
             WorkRepository workRepository,
-            WorkService workService,
-            MeterRegistry meterRegistry) {
+            WorkService workService) {
         this.roomRepository = roomRepository;
         this.registry = registry;
         this.wsHandler = wsHandler;
         this.storageService = storageService;
         this.workRepository = workRepository;
         this.workService = workService;
-        this.meterRegistry = meterRegistry;
     }
 
     @PostMapping
@@ -121,7 +117,6 @@ public class WhiteboardController {
         work.setReviewStatus(ReviewStatus.PRIVATE);
         Work saved = workRepository.save(work);
 
-        meterRegistry.counter("ai_design_works_created_total", "work_type", WorkType.WHITEBOARD_IMAGE.name()).increment();
         return workService.toDto(saved);
     }
 

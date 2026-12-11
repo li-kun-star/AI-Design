@@ -72,7 +72,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchAdminWorks, reviewAdminWork } from '@/api/admin'
-import { extractErrorMessage } from '@/api/client'
+import { extractErrorMessage, isSessionExpiredError } from '@/api/client'
 import type { ReviewStatus, WorkItem, WorkType } from '@/types/api'
 
 const reviewStatus = ref<ReviewStatus>('PENDING')
@@ -97,7 +97,9 @@ async function loadWorks() {
   try {
     works.value = await fetchAdminWorks(reviewStatus.value)
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '加载审核列表失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '加载审核列表失败'))
+    }
   } finally {
     loading.value = false
   }
@@ -125,7 +127,9 @@ async function handleApprove(work: WorkItem) {
     detailOpen.value = false
     await loadWorks()
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '审核操作失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '审核操作失败'))
+    }
   }
 }
 
@@ -160,7 +164,9 @@ async function handleReject(work: WorkItem) {
     detailOpen.value = false
     await loadWorks()
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '审核操作失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '审核操作失败'))
+    }
   }
 }
 

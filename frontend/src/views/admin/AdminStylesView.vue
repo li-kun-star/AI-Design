@@ -82,7 +82,7 @@ import {
   updateAdminStyle,
   type StyleTemplatePayload
 } from '@/api/admin'
-import { extractErrorMessage } from '@/api/client'
+import { extractErrorMessage, isSessionExpiredError } from '@/api/client'
 import type { StyleStatus, StyleTemplate } from '@/types/api'
 
 interface StyleForm {
@@ -127,7 +127,9 @@ async function loadStyles() {
   try {
     styles.value = await fetchAdminStyles()
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '加载风格模板失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '加载风格模板失败'))
+    }
   } finally {
     loading.value = false
   }
@@ -188,7 +190,9 @@ async function handleSubmit() {
     dialogOpen.value = false
     await loadStyles()
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '保存风格模板失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '保存风格模板失败'))
+    }
   } finally {
     saving.value = false
   }

@@ -56,7 +56,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchAdminUsers, updateAdminUserStatus } from '@/api/admin'
-import { extractErrorMessage } from '@/api/client'
+import { extractErrorMessage, isSessionExpiredError } from '@/api/client'
 import type { AccountStatus, UserProfile } from '@/types/api'
 
 const loading = ref(false)
@@ -71,7 +71,9 @@ async function loadUsers() {
   try {
     users.value = await fetchAdminUsers({ keyword: keyword.value, status: statusFilter.value })
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '加载用户列表失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '加载用户列表失败'))
+    }
   } finally {
     loading.value = false
   }
@@ -104,7 +106,9 @@ async function toggleStatus(user: UserProfile) {
     }
     ElMessage.success(`已${actionLabel}该用户`)
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, `${actionLabel}用户失败`))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, `${actionLabel}用户失败`))
+    }
   }
 }
 </script>

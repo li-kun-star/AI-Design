@@ -1,6 +1,7 @@
+import { AxiosError } from 'axios'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { creatorClient, CREATOR_TOKEN_KEY } from '@/api/client'
+import { creatorClient, CREATOR_TOKEN_KEY, isJwtExpired } from '@/api/client'
 import type { UserAuthResponse, UserProfile } from '@/types/api'
 
 export const useCreatorAuthStore = defineStore('creatorAuth', () => {
@@ -41,12 +42,24 @@ export const useCreatorAuthStore = defineStore('creatorAuth', () => {
 
   async function fetchProfile() {
     if (!token.value) return null
+    if (isJwtExpired(token.value)) {
+      clearSession()
+      return null
+    }
     try {
-      const { data } = await creatorClient.get<UserProfile>('/users/me')
+      const { data } = await creatorClient.get<UserProfile>('/users/me', {
+        skipAuthRedirect: true
+      })
       user.value = data
       return data
-    } catch {
-      clearSession()
+    } catch (err) {
+      if (err instanceof AxiosError && err.response) {
+        const status = err.response.status
+        if (status === 401 || status === 403) {
+          clearSession()
+          return null
+        }
+      }
       return null
     }
   }

@@ -5,7 +5,6 @@ import com.aidesign.payment.dto.RechargeOrderDto;
 import com.aidesign.payment.dto.RechargePackageDto;
 import com.aidesign.user.User;
 import com.aidesign.user.UserRepository;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,19 +28,16 @@ public class RechargeService {
     private final RechargeOrderRepository orderRepository;
     private final UserRepository userRepository;
     private final PaymentGateway paymentGateway;
-    private final MeterRegistry meterRegistry;
 
     public RechargeService(
             RechargePackageRepository packageRepository,
             RechargeOrderRepository orderRepository,
             UserRepository userRepository,
-            PaymentGateway paymentGateway,
-            MeterRegistry meterRegistry) {
+            PaymentGateway paymentGateway) {
         this.packageRepository = packageRepository;
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.paymentGateway = paymentGateway;
-        this.meterRegistry = meterRegistry;
     }
 
     @Transactional(readOnly = true)
@@ -72,7 +68,6 @@ public class RechargeService {
         order.setStatus(OrderStatus.PENDING);
 
         RechargeOrder saved = orderRepository.save(order);
-        meterRegistry.counter("ai_design_recharge_orders_total", "status", "CREATED").increment();
 
         String paymentUrl = paymentGateway.buildCheckoutUrl(saved);
         return new CreateOrderResult(RechargeOrderDto.from(saved, user.getUsername()), paymentUrl);
@@ -98,7 +93,6 @@ public class RechargeService {
             throw DomainException.badRequest("INVALID_ORDER_STATE",
                     "Only PENDING orders can be cancelled (current status: " + existing.getStatus() + ")");
         }
-        meterRegistry.counter("ai_design_recharge_orders_total", "status", "CANCELLED").increment();
         RechargeOrder refreshed = orderRepository.findByOrderNo(orderNo).orElseThrow();
         String username = userRepository.findById(userId).map(User::getUsername).orElse("");
         return RechargeOrderDto.from(refreshed, username);
@@ -145,7 +139,6 @@ public class RechargeService {
         int affected = orderRepository.markPaidAtomically(orderNo, tradeNo, Instant.now());
         if (affected == 1) {
             userRepository.addCreditsAtomically(order.getUserId(), order.getCredits());
-            meterRegistry.counter("ai_design_recharge_orders_total", "status", "PAID").increment();
         }
     }
 

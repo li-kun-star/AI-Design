@@ -55,7 +55,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { fetchAdminOrders } from '@/api/admin'
-import { extractErrorMessage } from '@/api/client'
+import { extractErrorMessage, isSessionExpiredError } from '@/api/client'
 import type { OrderStatus, RechargeOrder } from '@/types/api'
 
 const loading = ref(false)
@@ -85,7 +85,9 @@ async function loadOrders() {
       endDate: dateRange.value?.[1]
     })
   } catch (err) {
-    ElMessage.error(extractErrorMessage(err, '加载订单列表失败'))
+    if (!isSessionExpiredError(err)) {
+      ElMessage.error(extractErrorMessage(err, '加载订单列表失败'))
+    }
   } finally {
     loading.value = false
   }

@@ -1,0 +1,917 @@
+openapi: 3.0.3
+info:
+  title: AI-Design Platform REST API
+  version: 1.0.0
+  description: >
+    Web Creator Portal & Web Admin Console API contract for AI-Design.
+    All request payloads are strictly validated at the boundary per Constitution Principle I.
+servers:
+  - url: http://localhost:8080/api
+    description: Local development server
+
+components:
+  securitySchemes:
+    UserBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    AdminBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message, timestamp]
+      properties:
+        code:
+          type: string
+          example: INSUFFICIENT_CREDITS
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    AuthRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[a-zA-Z0-9_]+$'
+        password:
+          type: string
+          minLength: 6
+          maxLength: 32
+
+    UserProfile:
+      type: object
+      required: [id, username, nickname, credits, status, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+        nickname: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        credits: { type: integer, minimum: 0 }
+        status: { type: string, enum: [ACTIVE, DISABLED] }
+        createdAt: { type: string, format: date-time }
+
+    UserAuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string }
+        user: { $ref: '#/components/schemas/UserProfile' }
+
+    AdminAuthResponse:
+      type: object
+      required: [token, username]
+      properties:
+        token: { type: string }
+        username: { type: string }
+
+    StyleTemplateDto:
+      type: object
+      required: [id, name, coverImageUrl, stylePrompt, sortOrder, status, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, minLength: 1, maxLength: 64 }
+        coverImageUrl: { type: string, minLength: 1, maxLength: 255 }
+        stylePrompt: { type: string, minLength: 1, maxLength: 500 }
+        sortOrder: { type: integer }
+        status: { type: string, enum: [ENABLED, DISABLED] }
+        updatedAt: { type: string, format: date-time }
+
+    StyleTemplateUpsertRequest:
+      type: object
+      required: [name, coverImageUrl, stylePrompt, sortOrder, status]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64 }
+        coverImageUrl: { type: string, minLength: 1, maxLength: 255 }
+        stylePrompt: { type: string, minLength: 1, maxLength: 500 }
+        sortOrder: { type: integer, default: 0 }
+        status: { type: string, enum: [ENABLED, DISABLED] }
+
+    WorkDto:
+      type: object
+      required: [id, userId, authorNickname, workType, title, reviewStatus, likeCount, commentCount, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        userId: { type: integer, format: int64 }
+        authorNickname: { type: string }
+        workType: { type: string, enum: [STYLE_IMAGE, WHITEBOARD_IMAGE, CREATIVE_TEXT] }
+        title: { type: string }
+        imageUrl: { type: string, nullable: true }
+        textContent: { type: string, nullable: true }
+        sourceImageUrl: { type: string, nullable: true }
+        styleTemplateId: { type: integer, format: int64, nullable: true }
+        styleName: { type: string, nullable: true }
+        textCategory: { type: string, enum: [STORY, COPYWRITING], nullable: true }
+        keywords: { type: string, nullable: true }
+        reviewStatus: { type: string, enum: [PRIVATE, PENDING, APPROVED, REJECTED] }
+        rejectReason: { type: string, nullable: true }
+        likeCount: { type: integer }
+        commentCount: { type: integer }
+        likedByMe: { type: boolean }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    DesignAdviceResponse:
+      type: object
+      required: [colors, compositionTips, remainingCredits]
+      properties:
+        colors:
+          type: array
+          minItems: 3
+          maxItems: 5
+          items:
+            type: object
+            required: [hex, role, usage]
+            properties:
+              hex: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+              role: { type: string, enum: [PRIMARY, SECONDARY, ACCENT] }
+              usage: { type: string }
+        compositionTips:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: { type: string }
+        remainingCredits: { type: integer }
+
+    TextCreativeRequest:
+      type: object
+      required: [category, keywords]
+      properties:
+        category: { type: string, enum: [STORY, COPYWRITING] }
+        keywords:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { type: string, minLength: 1, maxLength: 20 }
+        contextNote:
+          type: string
+          maxLength: 100
+          nullable: true
+
+    TextCreativeSaveRequest:
+      type: object
+      required: [title, category, keywords, textContent]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        category: { type: string, enum: [STORY, COPYWRITING] }
+        keywords:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { type: string, minLength: 1, maxLength: 20 }
+        textContent: { type: string, minLength: 1, maxLength: 5000 }
+
+    ExportWorkRequest:
+      type: object
+      required: [preset]
+      properties:
+        preset:
+          type: string
+          enum: [WALLPAPER_9_16, AVATAR_FRAME_1_1, SOCIAL_3_4, SOCIAL_1_1]
+        frameStyle:
+          type: string
+          enum: [CLASSIC_GOLD, NEON_GLOW, MINIMAL_WHITE]
+          nullable: true
+          description: Used only when preset is AVATAR_FRAME_1_1
+
+    WhiteboardRoomDto:
+      type: object
+      required: [roomCode, inviteUrl, maxParticipants, status, participantCount, createdAt]
+      properties:
+        roomCode: { type: string }
+        inviteUrl: { type: string }
+        maxParticipants: { type: integer, minimum: 2, maximum: 6 }
+        status: { type: string, enum: [ACTIVE, CLOSED] }
+        participantCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    RechargePackageDto:
+      type: object
+      required: [id, name, priceCents, credits, status]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        priceCents: { type: integer }
+        credits: { type: integer }
+        status: { type: string, enum: [ENABLED, DISABLED] }
+
+    RechargeOrderDto:
+      type: object
+      required: [id, orderNo, userId, username, packageName, amountCents, credits, status, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        orderNo: { type: string }
+        userId: { type: integer, format: int64 }
+        username: { type: string }
+        packageName: { type: string }
+        amountCents: { type: integer }
+        credits: { type: integer }
+        status: { type: string, enum: [PENDING, PAID, CANCELLED] }
+        tradeNo: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time, nullable: true }
+
+    DashboardMetricsDto:
+      type: object
+      required: [range, totalDau, newWorksCount, totalAiCalls, aiSuccessRate, dailyTrend, capabilityStats]
+      properties:
+        range: { type: string, enum: [today, 7d, 30d] }
+        totalDau: { type: integer }
+        newWorksCount: { type: integer }
+        totalAiCalls: { type: integer }
+        aiSuccessRate: { type: number, format: double }
+        dailyTrend:
+          type: array
+          items:
+            type: object
+            required: [date, dau, aiCalls, aiSuccessCalls]
+            properties:
+              date: { type: string, format: date }
+              dau: { type: integer }
+              aiCalls: { type: integer }
+              aiSuccessCalls: { type: integer }
+        capabilityStats:
+          type: array
+          items:
+            type: object
+            required: [capability, totalCalls, successCalls, failedCalls, successRate]
+            properties:
+              capability: { type: string, enum: [STYLE_TRANSFER, TEXT_CREATIVE, DESIGN_ADVICE] }
+              totalCalls: { type: integer }
+              successCalls: { type: integer }
+              failedCalls: { type: integer }
+              successRate: { type: number, format: double }
+
+paths:
+  /auth/register:
+    post:
+      summary: Creator user registration (grants 20 initial credits)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthRequest' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserAuthResponse' }
+        '409':
+          description: Username already exists
+
+  /auth/login:
+    post:
+      summary: Creator user login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthRequest' }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserAuthResponse' }
+
+  /users/me:
+    get:
+      summary: Get current creator profile and credit balance
+      security: [{ UserBearerAuth: [] }]
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+
+  /styles:
+    get:
+      summary: List enabled style templates for creator studio
+      security: [{ UserBearerAuth: [] }]
+      responses:
+        '200':
+          description: Enabled templates sorted by sortOrder
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StyleTemplateDto' }
+
+  /ai/style-transfer:
+    post:
+      summary: Upload source image (JPG/PNG/WEBP <= 10MB) and apply enabled style template (2 credits)
+      security: [{ UserBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, styleTemplateId]
+              properties:
+                image: { type: string, format: binary }
+                styleTemplateId: { type: integer, format: int64 }
+                title: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Styled work created and saved to personal works
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [work, remainingCredits]
+                properties:
+                  work: { $ref: '#/components/schemas/WorkDto' }
+                  remainingCredits: { type: integer }
+        '400': { description: Invalid file format/size or disabled style }
+        '402': { description: Insufficient credits }
+        '502': { description: External AI service failure (credits refunded) }
+
+  /ai/design-advice:
+    post:
+      summary: Generate color palette (3-5 colors) and <=3 composition tips for uploaded image or work (1 credit)
+      security: [{ UserBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                workId: { type: integer, format: int64 }
+                image: { type: string, format: binary }
+      responses:
+        '200':
+          description: Structured design advice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignAdviceResponse' }
+
+  /ai/text-creative:
+    post:
+      summary: Generate Chinese story or social copywriting from 1-5 keywords (1 credit)
+      security: [{ UserBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TextCreativeRequest' }
+      responses:
+        '200':
+          description: Generated text content
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [textContent, remainingCredits]
+                properties:
+                  textContent: { type: string }
+                  remainingCredits: { type: integer }
+
+  /works/text:
+    post:
+      summary: Save generated creative text to personal works
+      security: [{ UserBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TextCreativeSaveRequest' }
+      responses:
+        '201':
+          description: Saved text work
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDto' }
+
+  /works/mine:
+    get:
+      summary: List current user's personal works
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: workType
+          in: query
+          schema: { type: string, enum: [STYLE_IMAGE, WHITEBOARD_IMAGE, CREATIVE_TEXT] }
+      responses:
+        '200':
+          description: User works list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WorkDto' }
+
+  /works/{id}/export:
+    post:
+      summary: One-click export of an image work to wallpaper, avatar frame, or social preset
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExportWorkRequest' }
+      responses:
+        '200':
+          description: Exported PNG image binary
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+
+  /works/{id}/publish:
+    post:
+      summary: Submit personal work for Inspiration Gallery moderation (PRIVATE/REJECTED -> PENDING)
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Work updated to PENDING
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDto' }
+
+  /whiteboard/rooms:
+    post:
+      summary: Create a collaborative whiteboard room (2-6 participants)
+      security: [{ UserBearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxParticipants: { type: integer, minimum: 2, maximum: 6, default: 6 }
+      responses:
+        '201':
+          description: Created room
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WhiteboardRoomDto' }
+
+  /whiteboard/rooms/{roomCode}:
+    get:
+      summary: Inspect active room availability before WebSocket connect
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: roomCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Room metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WhiteboardRoomDto' }
+
+  /whiteboard/rooms/{roomCode}/snapshot:
+    post:
+      summary: Save current whiteboard canvas snapshot PNG as personal WHITEBOARD_IMAGE work
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: roomCode
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, title]
+              properties:
+                image: { type: string, format: binary }
+                title: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '201':
+          description: Saved whiteboard work
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDto' }
+
+  /whiteboard/rooms/{roomCode}/close:
+    post:
+      summary: Close room (creator only)
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: roomCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Room closed }
+
+  /gallery/works:
+    get:
+      summary: Browse APPROVED public works in Inspiration Gallery
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string, enum: [ALL, IMAGE, TEXT], default: ALL }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [LATEST, MOST_LIKED], default: LATEST }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Paginated approved works
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, totalElements]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/WorkDto' }
+                  totalElements: { type: integer, format: int64 }
+
+  /gallery/works/{id}:
+    get:
+      summary: View approved public work detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Work detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDto' }
+
+  /gallery/works/{id}/like:
+    post:
+      summary: Toggle like on an approved public work
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Updated like state and total count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [liked, likeCount]
+                properties:
+                  liked: { type: boolean }
+                  likeCount: { type: integer }
+
+  /gallery/works/{id}/comments:
+    get:
+      summary: List comments for an approved public work
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Comments ordered chronologically
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, userId, authorNickname, content, createdAt]
+                  properties:
+                    id: { type: integer, format: int64 }
+                    userId: { type: integer, format: int64 }
+                    authorNickname: { type: string }
+                    content: { type: string }
+                    createdAt: { type: string, format: date-time }
+    post:
+      summary: Add comment (1-300 chars) on an approved public work
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        '201': { description: Comment created }
+
+  /recharge/packages:
+    get:
+      summary: List enabled credit recharge packages
+      security: [{ UserBearerAuth: [] }]
+      responses:
+        '200':
+          description: Package list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RechargePackageDto' }
+
+  /recharge/orders:
+    post:
+      summary: Create recharge order and receive payment checkout URL/token
+      security: [{ UserBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [packageId]
+              properties:
+                packageId: { type: integer, format: int64 }
+      responses:
+        '201':
+          description: Order created with payment payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order, paymentUrl]
+                properties:
+                  order: { $ref: '#/components/schemas/RechargeOrderDto' }
+                  paymentUrl: { type: string }
+    get:
+      summary: List current user's recharge orders
+      security: [{ UserBearerAuth: [] }]
+      responses:
+        '200':
+          description: User orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RechargeOrderDto' }
+
+  /recharge/orders/{orderNo}/cancel:
+    post:
+      summary: Cancel unpaid PENDING order
+      security: [{ UserBearerAuth: [] }]
+      parameters:
+        - name: orderNo
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Updated order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RechargeOrderDto' }
+
+  /payments/callback:
+    post:
+      summary: Signed third-party payment notification callback (idempotent by orderNo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderNo, tradeNo, amountCents, status, signature]
+              properties:
+                orderNo: { type: string }
+                tradeNo: { type: string }
+                amountCents: { type: integer }
+                status: { type: string, enum: [SUCCESS, FAILED] }
+                signature: { type: string }
+      responses:
+        '200': { description: Callback processed idempotently }
+
+  /admin/auth/login:
+    post:
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthRequest' }
+      responses:
+        '200':
+          description: Admin JWT issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAuthResponse' }
+
+  /admin/users:
+    get:
+      summary: Search and list creator users
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, DISABLED] }
+      responses:
+        '200':
+          description: User list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UserProfile' }
+
+  /admin/users/{id}/status:
+    patch:
+      summary: Enable or disable a creator user account
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACTIVE, DISABLED] }
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+
+  /admin/works:
+    get:
+      summary: List works for moderation review
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: reviewStatus
+          in: query
+          schema: { type: string, enum: [PENDING, APPROVED, REJECTED], default: PENDING }
+      responses:
+        '200':
+          description: Works matching status
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WorkDto' }
+
+  /admin/works/{id}/review:
+    post:
+      summary: Approve or reject a PENDING work
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVED, REJECTED] }
+                rejectReason:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  nullable: true
+      responses:
+        '200':
+          description: Updated work
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkDto' }
+
+  /admin/styles:
+    get:
+      summary: List all style templates (enabled and disabled)
+      security: [{ AdminBearerAuth: [] }]
+      responses:
+        '200':
+          description: All templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StyleTemplateDto' }
+    post:
+      summary: Create style template
+      security: [{ AdminBearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StyleTemplateUpsertRequest' }
+      responses:
+        '201':
+          description: Created template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StyleTemplateDto' }
+
+  /admin/styles/{id}:
+    put:
+      summary: Update style template details, sortOrder, or status
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StyleTemplateUpsertRequest' }
+      responses:
+        '200':
+          description: Updated template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StyleTemplateDto' }
+
+  /admin/orders:
+    get:
+      summary: Query platform-wide recharge orders
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: orderNo
+          in: query
+          schema: { type: string }
+        - name: username
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, PAID, CANCELLED] }
+        - name: startDate
+          in: query
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Matching orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RechargeOrderDto' }
+
+  /admin/dashboard/metrics:
+    get:
+      summary: Query exact DAU, new works, and AI call metrics from transactional logs
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: range
+          in: query
+          required: true
+          schema: { type: string, enum: [today, 7d, 30d] }
+      responses:
+        '200':
+          description: Aggregated metrics matching AI call logs with 0% discrepancy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardMetricsDto' }

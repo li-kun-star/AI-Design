@@ -1,0 +1,232 @@
+package com.aidesign.ai;
+
+import com.aidesign.common.exception.DomainException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+@Component
+public class AiImageClient {
+
+    private static final int GEMINI_MAX_EDGE = 1024;
+    private static final int GEMINI_MAX_BYTES = 2 * 1024 * 1024;
+
+    private final RestClient restClient;
+    private final ObjectMapper objectMapper;
+    private final String baseUrl;
+    private final String apiKey;
+    private final String model;
+    private final String protocol;
+
+    public AiImageClient(
+            RestClient.Builder restClientBuilder,
+            ObjectMapper objectMapper,
+            @Value("${app.ai.image.base-url:}") String baseUrl,
+            @Value("${app.ai.image.api-key:}") String apiKey,
+            @Value("${app.ai.image.model:nano-banana-2}") String model,
+            @Value("${app.ai.image.protocol:CUSTOM}") String protocol,
+            @Value("${app.ai.image.timeout-ms:90000}") int timeoutMs) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(timeoutMs))
+                .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+        factory.setReadTimeout(Duration.ofMillis(timeoutMs));
+        this.restClient = restClientBuilder.requestFactory(factory).build();
+        this.objectMapper = objectMapper;
+        this.baseUrl = baseUrl == null ? "" : baseUrl.trim().replaceAll("/+$", "");
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
+        this.model = model == null ? "" : model.trim();
+        this.protocol = protocol == null ? "CUSTOM" : protocol.trim();
+    }
+
+    public byte[] applyStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
+        if (baseUrl.isBlank() || apiKey.isBlank()) {
+            throw DomainException.badGateway("AI_IMAGE_NOT_CONFIGURED",
+                    "AI image style transfer service is not configured");
+        }
+        try {
+            byte[] result = "GEMINI".equalsIgnoreCase(protocol)
+                    ? applyGeminiStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt)
+                    : applyCustomStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
+            return toPng(result);
+        } catch (DomainException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw DomainException.badGateway("AI_IMAGE_SERVICE_ERROR",
+                    "AI image style transfer failed: " + ex.getMessage());
+        }
+    }
+
+    private byte[] applyCustomStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
+        Map<String, Object> payload = Map.of(
+                "imageBase64", Base64.getEncoder().encodeToString(sourceImageBytes),
+                "imageFormat", sourceExtension,
+                "stylePrompt", stylePrompt,
+                "preserveComposition", true
+        );
+
+        StyleTransferApiResponse response = restClient.post()
+                .uri(baseUrl)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + apiKey)
+                .body(payload)
+                .retrieve()
+                .body(StyleTransferApiResponse.class);
+
+        if (response == null || response.imageBase64() == null || response.imageBase64().isBlank()) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned empty output");
+        }
+        return Base64.getDecoder().decode(response.imageBase64());
+    }
+
+    private byte[] applyGeminiStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
+        String prompt = "请以这张图片为基础进行风格迁移：保持原图的构图、主体位置与画面比例不变，"
+                + "只改变艺术风格与质感。风格要求：" + stylePrompt + "。直接输出处理后的图片。";
+
+        PreparedImage prepared;
+        try {
+            prepared = prepareGeminiInput(sourceImageBytes, sourceExtension);
+        } catch (IOException ex) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to process the source image");
+        }
+        Map<String, Object> body = Map.of(
+                "contents", List.of(Map.of("parts", List.of(
+                        Map.of("text", prompt),
+                        Map.of("inline_data", Map.of(
+                                "mime_type", prepared.mimeType(),
+                                "data", Base64.getEncoder().encodeToString(prepared.bytes())
+                        ))
+                ))),
+                "generationConfig", Map.of("responseModalities", List.of("TEXT", "IMAGE"))
+        );
+
+        byte[] payload;
+        try {
+            payload = objectMapper.writeValueAsBytes(body);
+        } catch (Exception ex) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to build AI image request");
+        }
+
+        byte[] raw = restClient.post()
+                .uri(baseUrl + "/v1beta/models/" + model + ":generateContent?key=" + apiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .exchange((request, response) -> {
+                    int status = response.getStatusCode().value();
+                    byte[] responseBytes = response.getBody().readAllBytes();
+                    if (status >= 400) {
+                        throw DomainException.badGateway("AI_IMAGE_SERVICE_ERROR",
+                                "AI image service returned HTTP " + status);
+                    }
+                    return responseBytes;
+                });
+
+        if (raw == null || raw.length == 0) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned empty response");
+        }
+
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(raw);
+        } catch (Exception ex) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to parse AI image response");
+        }
+
+        for (JsonNode candidate : root.path("candidates")) {
+            for (JsonNode part : candidate.path("content").path("parts")) {
+                JsonNode inline = part.has("inlineData") ? part.path("inlineData") : part.path("inline_data");
+                String data = inline.path("data").asText("");
+                if (!data.isBlank()) {
+                    return Base64.getDecoder().decode(data);
+                }
+            }
+        }
+        throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned no image output");
+    }
+
+    private PreparedImage prepareGeminiInput(byte[] sourceImageBytes, String sourceExtension) throws IOException {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(sourceImageBytes));
+        if (image == null) {
+            return new PreparedImage(sourceImageBytes, mimeType(sourceExtension));
+        }
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int longestEdge = Math.max(width, height);
+        if (longestEdge <= GEMINI_MAX_EDGE && sourceImageBytes.length <= GEMINI_MAX_BYTES) {
+            return new PreparedImage(sourceImageBytes, mimeType(sourceExtension));
+        }
+
+        double scale = Math.min(1.0, (double) GEMINI_MAX_EDGE / longestEdge);
+        int targetWidth = Math.max(1, (int) Math.round(width * scale));
+        int targetHeight = Math.max(1, (int) Math.round(height * scale));
+        BufferedImage rgb = new BufferedImage(targetWidth, targetHeight, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = rgb.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, targetWidth, targetHeight);
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        graphics.drawImage(image, 0, 0, targetWidth, targetHeight, null);
+        graphics.dispose();
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(rgb, "jpg", out);
+        return new PreparedImage(out.toByteArray(), "image/jpeg");
+    }
+
+    private String mimeType(String extension) {
+        return switch (extension == null ? "" : extension.toLowerCase(Locale.ROOT)) {
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "webp" -> "image/webp";
+            default -> "image/png";
+        };
+    }
+
+    private byte[] toPng(byte[] bytes) throws IOException {
+        if (isPng(bytes)) {
+            return bytes;
+        }
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+        if (image == null) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned an unreadable image");
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
+    }
+
+    private boolean isPng(byte[] bytes) {
+        return bytes.length >= 8
+                && (bytes[0] & 0xFF) == 0x89
+                && bytes[1] == 'P'
+                && bytes[2] == 'N'
+                && bytes[3] == 'G'
+                && bytes[4] == 0x0D
+                && bytes[5] == 0x0A
+                && bytes[6] == 0x1A
+                && bytes[7] == 0x0A;
+    }
+
+    private record PreparedImage(byte[] bytes, String mimeType) {
+    }
+
+    public record StyleTransferApiResponse(String imageBase64) {
+    }
+}

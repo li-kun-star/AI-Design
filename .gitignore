@@ -1,0 +1,29 @@
+# IDE & OS
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/
+*.iml
+
+# Environment & Local Uploads
+.env
+.env.local
+uploads/
+storage/
+
+# Backend (Java / Maven)
+backend/target/
+*.class
+*.jar
+*.log
+
+# Frontend (Node / Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.vite/
+
+# 本地密钥文件
+PWD.md

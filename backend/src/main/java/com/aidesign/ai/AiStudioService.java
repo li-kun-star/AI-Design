@@ -16,7 +16,6 @@ import com.aidesign.work.Work;
 import com.aidesign.work.WorkRepository;
 import com.aidesign.work.WorkType;
 import com.aidesign.work.dto.WorkDto;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -38,7 +37,6 @@ public class AiStudioService {
     private final AiImageClient aiImageClient;
     private final AiTextClient aiTextClient;
     private final AiCallAuditService auditService;
-    private final MeterRegistry meterRegistry;
 
     public AiStudioService(
             StyleTemplateRepository styleTemplateRepository,
@@ -48,8 +46,7 @@ public class AiStudioService {
             UserCreditService userCreditService,
             AiImageClient aiImageClient,
             AiTextClient aiTextClient,
-            AiCallAuditService auditService,
-            MeterRegistry meterRegistry) {
+            AiCallAuditService auditService) {
         this.styleTemplateRepository = styleTemplateRepository;
         this.workRepository = workRepository;
         this.userRepository = userRepository;
@@ -58,7 +55,6 @@ public class AiStudioService {
         this.aiImageClient = aiImageClient;
         this.aiTextClient = aiTextClient;
         this.auditService = auditService;
-        this.meterRegistry = meterRegistry;
     }
 
     public StyleTransferResponse applyStyleTransfer(
@@ -111,7 +107,6 @@ public class AiStudioService {
         Work saved = workRepository.save(work);
 
         auditService.recordSuccess(userId, AiCapability.STYLE_TRANSFER, durationMs, STYLE_TRANSFER_COST);
-        meterRegistry.counter("ai_design_works_created_total", "work_type", WorkType.STYLE_IMAGE.name()).increment();
 
         int remainingCredits = userCreditService.getRemainingCredits(userId);
         String authorNickname = userRepository.findById(userId).map(User::getNickname).orElse("");

@@ -8,7 +8,6 @@ import com.aidesign.user.UserRepository;
 import com.aidesign.work.dto.ExportWorkRequest;
 import com.aidesign.work.dto.TextCreativeSaveRequest;
 import com.aidesign.work.dto.WorkDto;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,19 +23,16 @@ public class WorkService {
     private final UserRepository userRepository;
     private final StyleTemplateRepository styleTemplateRepository;
     private final WorkExportService workExportService;
-    private final MeterRegistry meterRegistry;
 
     public WorkService(
             WorkRepository workRepository,
             UserRepository userRepository,
             StyleTemplateRepository styleTemplateRepository,
-            WorkExportService workExportService,
-            MeterRegistry meterRegistry) {
+            WorkExportService workExportService) {
         this.workRepository = workRepository;
         this.userRepository = userRepository;
         this.styleTemplateRepository = styleTemplateRepository;
         this.workExportService = workExportService;
-        this.meterRegistry = meterRegistry;
     }
 
     @Transactional
@@ -59,7 +55,6 @@ public class WorkService {
         work.setReviewStatus(ReviewStatus.PRIVATE);
         Work saved = workRepository.save(work);
 
-        meterRegistry.counter("ai_design_works_created_total", "work_type", WorkType.CREATIVE_TEXT.name()).increment();
         return toDto(saved);
     }
 

@@ -1,7 +1,5 @@
 package com.aidesign.whiteboard;
 
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,14 +25,8 @@ public class RoomRuntimeRegistry {
     private final ConcurrentHashMap<String, RoomRuntimeState> rooms = new ConcurrentHashMap<>();
     private final WhiteboardRoomRepository roomRepository;
 
-    public RoomRuntimeRegistry(WhiteboardRoomRepository roomRepository, MeterRegistry meterRegistry) {
+    public RoomRuntimeRegistry(WhiteboardRoomRepository roomRepository) {
         this.roomRepository = roomRepository;
-        Gauge.builder("ai_design_whiteboard_rooms_active", rooms, Map::size)
-                .description("Current active in-memory collaborative whiteboard rooms")
-                .register(meterRegistry);
-        Gauge.builder("ai_design_whiteboard_participants_active", this, RoomRuntimeRegistry::getTotalParticipantCount)
-                .description("Current connected WebSocket participants across all rooms")
-                .register(meterRegistry);
     }
 
     public int getTotalParticipantCount() {

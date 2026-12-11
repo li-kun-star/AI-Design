@@ -80,16 +80,20 @@ public class DashboardMetricsService {
             boolean success = log.getStatus() == AiCallStatus.SUCCESS;
 
             long[] dailyCounts = callsByDate.get(log.getCreatedAt().atZone(ZONE).toLocalDate());
-            dailyCounts[0]++;
-            if (success) {
-                dailyCounts[1]++;
-                successCalls++;
+            if (dailyCounts != null) {
+                dailyCounts[0]++;
+                if (success) {
+                    dailyCounts[1]++;
+                    successCalls++;
+                }
             }
 
             long[] capabilityCounts = callsByCapability.get(log.getCapability());
-            capabilityCounts[0]++;
-            if (success) {
-                capabilityCounts[1]++;
+            if (capabilityCounts != null) {
+                capabilityCounts[0]++;
+                if (success) {
+                    capabilityCounts[1]++;
+                }
             }
         }
 

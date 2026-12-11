@@ -165,6 +165,40 @@ class AdminApiIntegrationTest extends IntegrationTestSupport {
         assertThat(rechargeOrderRepository.findAll()).hasSize(1);
     }
 
+    @Test
+    void adminSessionVerificationAndLoginWithStaleBearerHeader() {
+        ResponseEntity<Map> meOk = adminGet("/api/admin/auth/me", Map.class);
+        assertThat(meOk.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(meOk.getBody()).containsEntry("username", "admin");
+
+        HttpHeaders staleHeaders = new HttpHeaders();
+        staleHeaders.setBearerAuth("expired.or.invalid.token");
+        staleHeaders.setContentType(MediaType.APPLICATION_JSON);
+
+        ResponseEntity<String> meInvalid = restTemplate.exchange(
+                url("/api/admin/auth/me"),
+                HttpMethod.GET,
+                new HttpEntity<>(staleHeaders),
+                String.class);
+        assertThat(meInvalid.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(meInvalid.getBody()).contains("INVALID_TOKEN");
+
+        ResponseEntity<Map> loginWithStaleHeader = restTemplate.exchange(
+                url("/api/admin/auth/login"),
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("username", "admin", "password", "Admin@123456"), staleHeaders),
+                Map.class);
+        assertThat(loginWithStaleHeader.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(loginWithStaleHeader.getBody()).containsKey("token");
+
+        ResponseEntity<String> galleryWithStaleHeader = restTemplate.exchange(
+                url("/api/gallery/works"),
+                HttpMethod.GET,
+                new HttpEntity<>(staleHeaders),
+                String.class);
+        assertThat(galleryWithStaleHeader.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
     private <T> ResponseEntity<T> adminGet(String path, Class<T> responseType) {
         return adminExchange(path, HttpMethod.GET, null, responseType);
     }

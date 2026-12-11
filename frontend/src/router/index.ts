@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { registerAuthExpiredHandlers } from '@/api/client'
 import { useCreatorAuthStore } from '@/stores/creatorAuth'
 import { useAdminAuthStore } from '@/stores/adminAuth'
 
@@ -109,9 +111,46 @@ const router = createRouter({
   routes
 })
 
+let adminRedirecting = false
+let creatorRedirecting = false
+
+registerAuthExpiredHandlers({
+  onAdminAuthExpired(reason) {
+    const adminAuth = useAdminAuthStore()
+    adminAuth.clearSession()
+    const current = router.currentRoute.value
+    if (current.path !== '/admin/login' && !adminRedirecting) {
+      adminRedirecting = true
+      ElMessage.warning(reason === 'disabled' ? '管理员账号不可用，请重新登录' : '管理员登录已过期，请重新登录')
+      router
+        .replace({ path: '/admin/login', query: { redirect: current.fullPath } })
+        .finally(() => {
+          adminRedirecting = false
+        })
+    }
+  },
+  onCreatorAuthExpired(reason) {
+    const creatorAuth = useCreatorAuthStore()
+    creatorAuth.clearSession()
+    const current = router.currentRoute.value
+    if (current.meta.requiresAuth && current.path !== '/login' && !creatorRedirecting) {
+      creatorRedirecting = true
+      ElMessage.warning(reason === 'disabled' ? '账号已被禁用，请联系管理员' : '登录已过期，请重新登录')
+      router
+        .replace({ path: '/login', query: { redirect: current.fullPath } })
+        .finally(() => {
+          creatorRedirecting = false
+        })
+    }
+  }
+})
+
 router.beforeEach(async (to) => {
   if (to.meta.portal === 'admin') {
     const adminAuth = useAdminAuthStore()
+    if (adminAuth.isAuthenticated && !adminAuth.verified) {
+      await adminAuth.fetchProfile()
+    }
     if (to.meta.requiresAdmin && !adminAuth.isAuthenticated) {
       return { path: '/admin/login', query: { redirect: to.fullPath } }
     }

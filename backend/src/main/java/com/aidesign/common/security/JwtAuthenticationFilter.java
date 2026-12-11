@@ -46,6 +46,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String method = request.getMethod();
+        String path = request.getRequestURI();
+        if ("POST".equalsIgnoreCase(method)) {
+            return "/api/auth/login".equals(path)
+                    || "/api/auth/register".equals(path)
+                    || "/api/admin/auth/login".equals(path)
+                    || "/api/payments/callback".equals(path);
+        }
+        return path.startsWith("/actuator/");
+    }
+
+    @Override
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,
@@ -57,9 +70,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        boolean optionalAuth = isPublicOptionalAuthRequest(request);
         String token = header.substring(7).trim();
         AuthenticatedPrincipal principal = jwtService.parseToken(token);
         if (principal == null) {
+            if (optionalAuth) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "INVALID_TOKEN", "Invalid or expired token");
             return;
         }
@@ -67,10 +85,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (principal.isUser()) {
             User user = userRepository.findById(principal.id()).orElse(null);
             if (user == null) {
+                if (optionalAuth) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "USER_NOT_FOUND", "User account does not exist");
                 return;
             }
             if (user.getStatus() != AccountStatus.ACTIVE) {
+                if (optionalAuth) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 writeError(response, HttpServletResponse.SC_FORBIDDEN, "ACCOUNT_DISABLED", "Creator account is disabled");
                 return;
             }
@@ -78,10 +104,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } else if (principal.isAdmin()) {
             Admin admin = adminRepository.findById(principal.id()).orElse(null);
             if (admin == null || admin.getStatus() != AccountStatus.ACTIVE) {
+                if (optionalAuth) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 writeError(response, HttpServletResponse.SC_FORBIDDEN, "ADMIN_DISABLED", "Admin account is unavailable");
                 return;
             }
         } else {
+            if (optionalAuth) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, "INVALID_ROLE", "Unsupported token role");
             return;
         }
@@ -93,6 +127,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isPublicOptionalAuthRequest(HttpServletRequest request) {
+        if (!"GET".equalsIgnoreCase(request.getMethod())) {
+            return false;
+        }
+        String path = request.getRequestURI();
+        return path.startsWith("/api/files/")
+                || "/api/gallery/works".equals(path)
+                || path.matches("^/api/gallery/works/[^/]+$")
+                || path.matches("^/api/gallery/works/[^/]+/comments$");
     }
 
     private void writeError(HttpServletResponse response, int status, String code, String message) throws IOException {

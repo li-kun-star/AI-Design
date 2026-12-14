@@ -1,57 +1,119 @@
 <template>
   <div class="whiteboard-page">
-    <el-card shadow="never" class="room-bar">
-      <div v-if="!activeRoom" class="room-lobby">
-        <div class="lobby-block">
-          <h3>创建实时协作白板房间</h3>
-          <div class="inline-row">
-            <span>人数上限</span>
-            <el-input-number v-model="maxParticipants" :min="2" :max="6" />
-            <el-button type="primary" :loading="busy" @click="handleCreateRoom">创建房间</el-button>
-          </div>
-        </div>
-
-        <el-divider direction="vertical" class="hidden-xs-only" />
-
-        <div class="lobby-block">
-          <h3>输入房间码加入协作</h3>
-          <div class="inline-row">
-            <el-input v-model="joinCodeInput" placeholder="8位房间码，如 AB12CD34" maxlength="12" style="width: 220px" />
-            <el-button type="success" :loading="busy" @click="handleJoinByCode">加入房间</el-button>
-          </div>
-        </div>
+    <div class="apple-page-header">
+      <div>
+        <h1 class="apple-page-title">协作白板</h1>
+        <p class="apple-page-desc">实时多人共创草图与构思，灵感落笔即同步，支持随时保存高清白板快照。</p>
       </div>
-
-      <div v-else class="active-room-header">
-        <div class="room-meta">
-          <el-tag type="success" effect="dark">{{ connected ? '已实时连接' : '连接中断' }}</el-tag>
-          <span>房间码：<strong>{{ activeRoom.roomCode }}</strong></span>
-          <el-button size="small" @click="copyInviteLink">复制邀请链接</el-button>
-          <span class="participants-badge">
-            在线成员 ({{ state.participants.length }}/{{ activeRoom.maxParticipants }})：
-            <el-tag v-for="p in state.participants" :key="p.userId" size="small" style="margin-left: 4px">
-              {{ p.nickname }}
-            </el-tag>
-          </span>
-        </div>
-
-        <div class="room-actions">
-          <el-button type="primary" size="small" @click="saveModalOpen = true">保存白板快照</el-button>
-          <el-button size="small" @click="handleLeaveRoom">离开房间</el-button>
-          <el-button size="small" type="danger" plain @click="handleCloseRoom">关闭房间</el-button>
-        </div>
-      </div>
-    </el-card>
+    </div>
 
     <el-alert
       v-if="state.closedReason"
       type="warning"
       :title="`白板房间已关闭 (${state.closedReason})`"
       show-icon
-      style="margin-bottom: 16px"
+      class="closed-alert"
     />
 
-    <el-card v-if="activeRoom" shadow="never">
+    <!-- Lobby View -->
+    <div v-if="!activeRoom" class="lobby-grid">
+      <div class="apple-card">
+        <div class="apple-card-header">
+          <div>
+            <h2 class="apple-card-title">创建协作房间</h2>
+            <p class="apple-card-subtitle">发起一个新的实时白板空间并生成 8 位邀请码</p>
+          </div>
+        </div>
+
+        <div class="lobby-field">
+          <div class="field-label">
+            <span>人数上限</span>
+            <span class="field-hint">支持 2–6 位创作者同时在线</span>
+          </div>
+          <div class="lobby-control-row">
+            <div class="stepper">
+              <button type="button" :disabled="maxParticipants <= 2" @click="stepParticipants(-1)">−</button>
+              <span class="tabular">{{ maxParticipants }}</span>
+              <button type="button" :disabled="maxParticipants >= 6" @click="stepParticipants(1)">+</button>
+            </div>
+            <el-button type="primary" :loading="busy" @click="handleCreateRoom">创建并进入房间</el-button>
+          </div>
+        </div>
+      </div>
+
+      <div class="apple-card">
+        <div class="apple-card-header">
+          <div>
+            <h2 class="apple-card-title">加入已有房间</h2>
+            <p class="apple-card-subtitle">输入队友分享的 8 位房间码立即加入共创</p>
+          </div>
+        </div>
+
+        <div class="lobby-field">
+          <div class="field-label"><span>房间码</span></div>
+          <div class="join-row">
+            <el-input
+              v-model="joinCodeInput"
+              placeholder="8 位房间码，如 AB12CD34"
+              maxlength="12"
+              class="code-input"
+              @keyup.enter="handleJoinByCode"
+            />
+            <el-button type="primary" :loading="busy" class="dark-join-btn" @click="handleJoinByCode">
+              加入房间
+            </el-button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Freeform Canvas Room -->
+    <div v-else class="board-container">
+      <div class="board-header">
+        <div class="room-meta">
+          <span class="apple-pill" :class="connected ? 'apple-pill-green' : 'apple-pill-red'">
+            <span class="status-dot" :class="connected ? 'dot-green' : 'dot-red'" />
+            {{ connected ? '已实时连接' : '连接中断' }}
+          </span>
+
+          <div class="room-code-capsule">
+            <span class="code-label">房间码</span>
+            <strong class="tabular code-value">{{ activeRoom.roomCode }}</strong>
+            <button type="button" class="apple-btn apple-btn-xs apple-btn-outline" @click="copyInviteLink">
+              复制邀请链接
+            </button>
+          </div>
+
+          <div class="participants-group">
+            <div v-if="state.participants.length > 0" class="avatar-stack">
+              <span
+                v-for="(p, idx) in state.participants"
+                :key="p.userId"
+                :style="{ backgroundColor: avatarPalette[idx % avatarPalette.length] }"
+                :title="p.nickname"
+              >
+                {{ (p.nickname || '协').slice(0, 1) }}
+              </span>
+            </div>
+            <span class="participants-text tabular">
+              在线 {{ state.participants.length }}/{{ activeRoom.maxParticipants }} 人
+            </span>
+          </div>
+        </div>
+
+        <div class="room-actions">
+          <button type="button" class="apple-btn apple-btn-sm apple-btn-primary" @click="saveModalOpen = true">
+            保存白板快照
+          </button>
+          <button type="button" class="apple-btn apple-btn-sm apple-btn-secondary" @click="handleLeaveRoom">
+            离开房间
+          </button>
+          <button type="button" class="apple-btn apple-btn-sm apple-btn-danger-soft" @click="handleCloseRoom">
+            关闭房间
+          </button>
+        </div>
+      </div>
+
       <WhiteboardCanvas
         ref="canvasCompRef"
         :strokes="state.strokes"
@@ -59,7 +121,7 @@
         @undo="sendUndo"
         @clear="sendClear"
       />
-    </el-card>
+    </div>
 
     <el-dialog v-model="saveModalOpen" title="保存白板快照到我的作品" width="420px">
       <el-form label-position="top">
@@ -94,6 +156,8 @@ import type { WsPoint } from '@/utils/whiteboardReducer'
 const route = useRoute()
 const router = useRouter()
 
+const avatarPalette = ['#1D1D1F', '#0071E3', '#5856D6', '#34C759', '#FF9500', '#AF52DE']
+
 const maxParticipants = ref(6)
 const joinCodeInput = ref('')
 const activeRoom = ref<WhiteboardRoom | null>(null)
@@ -115,6 +179,10 @@ onMounted(async () => {
     await joinRoom(roomQuery)
   }
 })
+
+function stepParticipants(delta: number) {
+  maxParticipants.value = Math.max(2, Math.min(6, maxParticipants.value + delta))
+}
 
 async function handleCreateRoom() {
   busy.value = true
@@ -218,31 +286,116 @@ async function handleCloseRoom() {
 </script>
 
 <style scoped>
-.room-bar {
-  margin-bottom: 16px;
+.closed-alert {
+  margin-bottom: 18px;
 }
-.room-lobby {
+
+.lobby-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.lobby-field {
+  margin-top: 4px;
+}
+
+.field-label {
   display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
   align-items: center;
-}
-.lobby-block h3 {
-  margin: 0 0 10px;
-  font-size: 15px;
-}
-.inline-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.active-room-header {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-bottom: 10px;
+}
+
+.field-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-tertiary);
+}
+
+.lobby-control-row {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
 }
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-surface-secondary);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.stepper button {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 7px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepper span {
+  min-width: 36px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.join-row {
+  display: flex;
+  gap: 10px;
+}
+
+.code-input :deep(.el-input__inner) {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+
+.dark-join-btn {
+  background-color: var(--ink-primary) !important;
+  border-color: var(--ink-primary) !important;
+}
+
+.dark-join-btn:hover {
+  background-color: #2c2c2e !important;
+  border-color: #2c2c2e !important;
+}
+
+.board-container {
+  background: var(--bg-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.board-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-glass-strong);
+}
+
 .room-meta,
 .room-actions {
   display: flex;
@@ -250,8 +403,63 @@ async function handleCloseRoom() {
   align-items: center;
   gap: 10px;
 }
-.participants-badge {
+
+.room-code-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-surface-secondary);
+  padding: 4px 6px 4px 12px;
+  border-radius: var(--radius-pill);
   font-size: 13px;
-  color: #475569;
+}
+
+.code-label {
+  color: var(--ink-secondary);
+}
+
+.code-value {
+  letter-spacing: 0.06em;
+  color: var(--ink-primary);
+}
+
+.participants-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.avatar-stack span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-left: -7px;
+}
+
+.avatar-stack span:first-child {
+  margin-left: 0;
+}
+
+.participants-text {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 820px) {
+  .lobby-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

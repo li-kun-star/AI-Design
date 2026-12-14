@@ -1,25 +1,49 @@
 <template>
   <div class="gallery-page">
-    <div class="gallery-toolbar">
-      <el-radio-group v-model="category" @change="resetAndLoad">
-        <el-radio-button value="ALL">全部作品</el-radio-button>
-        <el-radio-button value="IMAGE">图像作品</el-radio-button>
-        <el-radio-button value="TEXT">创意文本</el-radio-button>
-      </el-radio-group>
+    <div class="apple-page-header">
+      <div>
+        <h1 class="apple-page-title">灵感画廊</h1>
+        <p class="apple-page-desc">探索创作者社区公开的风格视觉作品、协作白板与创意文本。</p>
+      </div>
+      <div class="gallery-toolbar">
+        <div class="apple-segmented">
+          <button
+            v-for="opt in categoryOptions"
+            :key="opt.value"
+            type="button"
+            :class="{ active: category === opt.value }"
+            @click="selectCategory(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
 
-      <el-radio-group v-model="sort" @change="resetAndLoad">
-        <el-radio-button value="LATEST">最新发布</el-radio-button>
-        <el-radio-button value="MOST_LIKED">最多点赞</el-radio-button>
-      </el-radio-group>
+        <div class="apple-segmented">
+          <button
+            v-for="opt in sortOptions"
+            :key="opt.value"
+            type="button"
+            :class="{ active: sort === opt.value }"
+            @click="selectSort(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
     </div>
 
-    <el-row v-loading="loading" :gutter="16">
-      <el-col v-for="work in items" :key="work.id" :xs="24" :sm="12" :md="8" :lg="6">
-        <WorkCard :work="work" @select="openDetail" @like="handleLike" />
-      </el-col>
-    </el-row>
-
-    <el-empty v-if="!loading && items.length === 0" description="画廊暂无公开作品" />
+    <div v-loading="loading" class="gallery-grid-wrap">
+      <div v-if="items.length > 0" class="works-grid">
+        <WorkCard
+          v-for="work in items"
+          :key="work.id"
+          :work="work"
+          @select="openDetail"
+          @like="handleLike"
+        />
+      </div>
+      <el-empty v-else-if="!loading" description="画廊暂无公开作品" />
+    </div>
 
     <div v-if="totalElements > pageSize" class="pagination-wrap">
       <el-pagination
@@ -31,7 +55,7 @@
       />
     </div>
 
-    <el-drawer v-model="drawerOpen" :title="activeWork?.title || '作品详情'" size="460px">
+    <el-drawer v-model="drawerOpen" :title="activeWork?.title || '作品详情'" size="470px">
       <template v-if="activeWork">
         <div v-if="activeWork.workType !== 'CREATIVE_TEXT' && activeWork.imageUrl" class="detail-image">
           <img :src="activeWork.imageUrl" :alt="activeWork.title" />
@@ -41,49 +65,55 @@
         </div>
 
         <div class="detail-meta">
-          <span>作者：{{ activeWork.authorNickname }}</span>
-          <el-button
-            size="small"
-            :type="activeWork.likedByMe ? 'danger' : 'default'"
-            plain
+          <div class="drawer-author">
+            <span class="avatar-circle">{{ (activeWork.authorNickname || '创').slice(0, 1) }}</span>
+            <div>
+              <div class="author-name">{{ activeWork.authorNickname }}</div>
+              <div class="author-sub">
+                {{ activeWork.styleName || (activeWork.textCategory === 'STORY' ? '创意故事' : '社媒文案') }}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="apple-btn apple-btn-sm"
+            :class="activeWork.likedByMe ? 'apple-btn-danger-soft' : 'apple-btn-secondary'"
             @click="handleLike(activeWork)"
           >
-            {{ activeWork.likedByMe ? '已点赞' : '点赞' }} ({{ activeWork.likeCount }})
-          </el-button>
+            {{ activeWork.likedByMe ? '♥ 已赞' : '♡ 点赞' }} ({{ activeWork.likeCount }})
+          </button>
         </div>
 
-        <el-divider />
-        <h4>评论 ({{ comments.length }})</h4>
+        <div class="comments-section">
+          <h4>评论 ({{ comments.length }})</h4>
 
-        <div class="comment-input-box">
-          <el-input
-            v-model="commentDraft"
-            type="textarea"
-            :rows="2"
-            maxlength="300"
-            show-word-limit
-            placeholder="写下你的创意评价（1-300字）"
-          />
-          <el-button
-            type="primary"
-            size="small"
-            :loading="commentSubmitting"
-            style="margin-top: 8px"
-            @click="submitComment"
-          >
-            发表评论
-          </el-button>
-        </div>
-
-        <div class="comment-list">
-          <div v-for="c in comments" :key="c.id" class="comment-item">
-            <div class="comment-author">
-              <strong>{{ c.authorNickname }}</strong>
-              <span>{{ new Date(c.createdAt).toLocaleString() }}</span>
+          <div class="comment-input-box">
+            <el-input
+              v-model="commentDraft"
+              type="textarea"
+              :rows="2"
+              maxlength="300"
+              show-word-limit
+              placeholder="写下你的创意评价（1-300 字）"
+            />
+            <div class="comment-submit-row">
+              <el-button type="primary" size="small" :loading="commentSubmitting" @click="submitComment">
+                发表评论
+              </el-button>
             </div>
-            <p>{{ c.content }}</p>
           </div>
-          <el-empty v-if="comments.length === 0" description="暂无评论，抢个沙发吧" :image-size="60" />
+
+          <div class="comment-list">
+            <div v-for="c in comments" :key="c.id" class="comment-item">
+              <div class="comment-author">
+                <strong>{{ c.authorNickname }}</strong>
+                <span class="tabular">{{ new Date(c.createdAt).toLocaleString() }}</span>
+              </div>
+              <p>{{ c.content }}</p>
+            </div>
+            <el-empty v-if="comments.length === 0" description="暂无评论，抢个沙发吧" :image-size="60" />
+          </div>
         </div>
       </template>
     </el-drawer>
@@ -110,6 +140,17 @@ import type { WorkComment, WorkItem } from '@/types/api'
 const router = useRouter()
 const auth = useCreatorAuthStore()
 
+const categoryOptions: Array<{ value: GalleryCategory; label: string }> = [
+  { value: 'ALL', label: '全部作品' },
+  { value: 'IMAGE', label: '图像作品' },
+  { value: 'TEXT', label: '创意文本' }
+]
+
+const sortOptions: Array<{ value: GallerySort; label: string }> = [
+  { value: 'LATEST', label: '最新发布' },
+  { value: 'MOST_LIKED', label: '最多点赞' }
+]
+
 const category = ref<GalleryCategory>('ALL')
 const sort = ref<GallerySort>('LATEST')
 const currentPage = ref(1)
@@ -125,6 +166,18 @@ const commentDraft = ref('')
 const commentSubmitting = ref(false)
 
 onMounted(loadWorks)
+
+function selectCategory(val: GalleryCategory) {
+  if (category.value === val) return
+  category.value = val
+  resetAndLoad()
+}
+
+function selectSort(val: GallerySort) {
+  if (sort.value === val) return
+  sort.value = val
+  resetAndLoad()
+}
 
 function resetAndLoad() {
   currentPage.value = 1
@@ -214,53 +267,141 @@ async function submitComment() {
 .gallery-toolbar {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 10px;
+  align-items: center;
 }
+
+.gallery-grid-wrap {
+  min-height: 220px;
+}
+
+.works-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
 .pagination-wrap {
   display: flex;
   justify-content: center;
-  margin-top: 20px;
+  margin-top: 28px;
 }
+
+.detail-image {
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg-surface-secondary);
+  border: 1px solid var(--border-hairline);
+}
+
 .detail-image img {
   width: 100%;
-  border-radius: 8px;
   max-height: 360px;
   object-fit: contain;
-  background: #f8fafc;
+  display: block;
 }
+
 .detail-text {
-  background: #f8fafc;
-  padding: 14px;
-  border-radius: 8px;
-  line-height: 1.7;
+  background: var(--bg-surface-tertiary);
+  border: 1px solid var(--border-hairline);
+  padding: 18px;
+  border-radius: 16px;
+  line-height: 1.8;
+  font-size: 14.5px;
   white-space: pre-wrap;
 }
+
+.detail-text p {
+  margin: 0;
+}
+
 .detail-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 12px;
-  font-size: 13px;
-  color: #475569;
+  margin-top: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-hairline);
 }
+
+.drawer-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.author-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.author-sub {
+  font-size: 12px;
+  color: var(--ink-tertiary);
+  margin-top: 2px;
+}
+
+.comments-section {
+  margin-top: 18px;
+}
+
+.comments-section h4 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .comment-input-box {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
+
+.comment-submit-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .comment-item {
-  border-bottom: 1px solid #f1f5f9;
-  padding: 10px 0;
+  padding: 12px 14px;
+  background: var(--bg-surface-tertiary);
+  border-radius: 13px;
+  border: 1px solid var(--border-hairline);
 }
+
 .comment-author {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: #64748b;
+  color: var(--ink-secondary);
 }
+
+.comment-author strong {
+  color: var(--ink-primary);
+}
+
 .comment-item p {
   margin: 6px 0 0;
-  font-size: 14px;
-  color: #1e293b;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-primary);
+}
+
+@media (max-width: 1080px) {
+  .works-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .works-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

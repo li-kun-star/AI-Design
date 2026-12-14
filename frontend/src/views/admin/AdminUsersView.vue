@@ -1,54 +1,81 @@
 <template>
   <div class="admin-users-page">
-    <el-card shadow="never" class="filter-card">
-      <div class="filter-row">
-        <el-input
-          v-model="keyword"
-          placeholder="搜索账号或昵称"
-          clearable
-          style="width: 240px"
-          @keyup.enter="loadUsers"
-        />
-        <el-select v-model="statusFilter" placeholder="账号状态" clearable style="width: 160px">
-          <el-option label="正常" value="ACTIVE" />
-          <el-option label="已禁用" value="DISABLED" />
-        </el-select>
-        <el-button type="primary" @click="loadUsers">查询</el-button>
-        <el-button @click="resetFilters">重置</el-button>
+    <div class="apple-page-header">
+      <div>
+        <h1 class="apple-page-title">用户管理</h1>
+        <p class="apple-page-desc">查看创作者账号、点数余额并按需启用或禁用异常账号。</p>
       </div>
-    </el-card>
+    </div>
 
-    <el-card shadow="never">
+    <div class="filter-bar">
+      <el-input
+        v-model="keyword"
+        placeholder="搜索账号或昵称"
+        clearable
+        class="search-input"
+        @keyup.enter="loadUsers"
+      />
+      <div class="apple-segmented">
+        <button
+          v-for="opt in statusOptions"
+          :key="opt.value"
+          type="button"
+          :class="{ active: statusFilter === opt.value }"
+          @click="selectStatus(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+      <el-button type="primary" @click="loadUsers">查询</el-button>
+      <el-button @click="resetFilters">重置</el-button>
+    </div>
+
+    <div class="apple-card-table">
       <el-table v-loading="loading" :data="users" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="username" label="账号" min-width="140" />
-        <el-table-column prop="nickname" label="昵称" min-width="140" />
-        <el-table-column prop="credits" label="剩余点数" width="110" />
-        <el-table-column label="状态" width="110">
+        <el-table-column prop="id" label="ID" width="84">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'danger'" size="small">
+            <span class="tabular muted-text">#{{ row.id }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="username" label="账号" min-width="140">
+          <template #default="{ row }">
+            <strong>{{ row.username }}</strong>
+          </template>
+        </el-table-column>
+        <el-table-column prop="nickname" label="昵称" min-width="140" />
+        <el-table-column prop="credits" label="剩余点数" width="110">
+          <template #default="{ row }">
+            <strong class="tabular">{{ row.credits }}</strong>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="115">
+          <template #default="{ row }">
+            <span class="apple-pill" :class="row.status === 'ACTIVE' ? 'apple-pill-green' : 'apple-pill-red'">
+              <span class="status-dot" :class="row.status === 'ACTIVE' ? 'dot-green' : 'dot-red'" />
               {{ row.status === 'ACTIVE' ? '正常' : '已禁用' }}
-            </el-tag>
+            </span>
           </template>
         </el-table-column>
         <el-table-column label="注册时间" min-width="180">
-          <template #default="{ row }">{{ new Date(row.createdAt).toLocaleString() }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
-            <el-button
-              size="small"
-              :type="row.status === 'ACTIVE' ? 'danger' : 'success'"
-              plain
+            <span class="tabular muted-text">{{ new Date(row.createdAt).toLocaleString() }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="120" fixed="right" align="right">
+          <template #default="{ row }">
+            <button
+              type="button"
+              class="apple-btn apple-btn-xs"
+              :class="row.status === 'ACTIVE' ? 'apple-btn-danger-soft' : 'apple-btn-success-soft'"
               @click="toggleStatus(row)"
             >
               {{ row.status === 'ACTIVE' ? '禁用' : '启用' }}
-            </el-button>
+            </button>
           </template>
         </el-table-column>
       </el-table>
       <el-empty v-if="!loading && users.length === 0" description="没有匹配的用户" />
-    </el-card>
+    </div>
   </div>
 </template>
 
@@ -59,12 +86,24 @@ import { fetchAdminUsers, updateAdminUserStatus } from '@/api/admin'
 import { extractErrorMessage, isSessionExpiredError } from '@/api/client'
 import type { AccountStatus, UserProfile } from '@/types/api'
 
+const statusOptions: Array<{ value: AccountStatus | ''; label: string }> = [
+  { value: '', label: '全部状态' },
+  { value: 'ACTIVE', label: '正常' },
+  { value: 'DISABLED', label: '已禁用' }
+]
+
 const loading = ref(false)
 const users = ref<UserProfile[]>([])
 const keyword = ref('')
 const statusFilter = ref<AccountStatus | ''>('')
 
 onMounted(loadUsers)
+
+function selectStatus(val: AccountStatus | '') {
+  if (statusFilter.value === val) return
+  statusFilter.value = val
+  loadUsers()
+}
 
 async function loadUsers() {
   loading.value = true
@@ -114,12 +153,24 @@ async function toggleStatus(user: UserProfile) {
 </script>
 
 <style scoped>
-.filter-card {
-  margin-bottom: 16px;
-}
-.filter-row {
+.filter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.search-input {
+  width: 240px;
+}
+
+.search-input :deep(.el-input__wrapper) {
+  background-color: var(--bg-surface) !important;
+  border: 1px solid var(--border-hairline) !important;
+}
+
+.muted-text {
+  color: var(--ink-secondary);
 }
 </style>

@@ -1,13 +1,20 @@
 <template>
   <div class="admin-styles-page">
-    <div class="toolbar">
-      <h3>风格模板管理</h3>
-      <el-button type="primary" @click="openCreate">新增风格模板</el-button>
+    <div class="apple-page-header">
+      <div>
+        <h1 class="apple-page-title">艺术风格模板</h1>
+        <p class="apple-page-desc">管理创作者风格迁移工坊可见的模板列表、排序权重与风格提示词。</p>
+      </div>
+      <el-button type="primary" @click="openCreate">+ 新增风格模板</el-button>
     </div>
 
-    <el-card shadow="never">
+    <div class="apple-card-table">
       <el-table v-loading="loading" :data="styles" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="id" label="ID" width="72">
+          <template #default="{ row }">
+            <span class="tabular muted-text">#{{ row.id }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="封面" width="96">
           <template #default="{ row }">
             <div class="cover">
@@ -15,37 +22,54 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="名称" min-width="140" />
-        <el-table-column prop="stylePrompt" label="风格描述" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="sortOrder" label="排序" width="80" />
-        <el-table-column label="状态" width="100">
+        <el-table-column prop="name" label="名称" min-width="140">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'ENABLED' ? 'success' : 'info'" size="small">
-              {{ row.status === 'ENABLED' ? '启用' : '停用' }}
-            </el-tag>
+            <strong>{{ row.name }}</strong>
           </template>
         </el-table-column>
-        <el-table-column label="更新时间" min-width="180">
-          <template #default="{ row }">{{ new Date(row.updatedAt).toLocaleString() }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="110" fixed="right">
+        <el-table-column prop="stylePrompt" label="风格描述" min-width="260" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-button size="small" @click="openEdit(row)">编辑</el-button>
+            <span class="muted-text">{{ row.stylePrompt }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sortOrder" label="排序" width="80">
+          <template #default="{ row }">
+            <span class="tabular">{{ row.sortOrder }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="105">
+          <template #default="{ row }">
+            <span class="apple-pill" :class="row.status === 'ENABLED' ? 'apple-pill-green' : 'apple-pill-neutral'">
+              <span class="status-dot" :class="row.status === 'ENABLED' ? 'dot-green' : 'dot-gray'" />
+              {{ row.status === 'ENABLED' ? '启用' : '停用' }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="更新时间" min-width="175">
+          <template #default="{ row }">
+            <span class="tabular muted-text">{{ new Date(row.updatedAt).toLocaleString() }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="100" fixed="right" align="right">
+          <template #default="{ row }">
+            <button type="button" class="apple-btn apple-btn-xs apple-btn-secondary" @click="openEdit(row)">
+              编辑
+            </button>
           </template>
         </el-table-column>
       </el-table>
       <el-empty v-if="!loading && styles.length === 0" description="暂无风格模板" />
-    </el-card>
+    </div>
 
     <el-dialog v-model="dialogOpen" :title="form.id ? '编辑风格模板' : '新增风格模板'" width="520px">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="名称" prop="name">
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+        <el-form-item label="模板名称" prop="name">
           <el-input v-model="form.name" maxlength="64" show-word-limit placeholder="例如：赛博霓虹" />
         </el-form-item>
         <el-form-item label="封面图地址" prop="coverImageUrl">
           <el-input v-model="form.coverImageUrl" maxlength="255" placeholder="/api/files/covers/cyber-neon.svg" />
         </el-form-item>
-        <el-form-item label="风格描述" prop="stylePrompt">
+        <el-form-item label="风格描述 Prompt" prop="stylePrompt">
           <el-input
             v-model="form.stylePrompt"
             type="textarea"
@@ -55,19 +79,21 @@
             placeholder="用于 AI 风格迁移的风格提示指引"
           />
         </el-form-item>
-        <el-form-item label="排序权重" prop="sortOrder">
-          <el-input-number v-model="form.sortOrder" :min="0" :max="9999" />
-        </el-form-item>
-        <el-form-item label="状态" prop="status">
-          <el-radio-group v-model="form.status">
-            <el-radio-button value="ENABLED">启用</el-radio-button>
-            <el-radio-button value="DISABLED">停用</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
+        <div class="inline-fields">
+          <el-form-item label="排序权重" prop="sortOrder">
+            <el-input-number v-model="form.sortOrder" :min="0" :max="9999" />
+          </el-form-item>
+          <el-form-item label="启用状态" prop="status">
+            <el-radio-group v-model="form.status">
+              <el-radio-button value="ENABLED">启用</el-radio-button>
+              <el-radio-button value="DISABLED">停用</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="dialogOpen = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSubmit">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSubmit">保存模板</el-button>
       </template>
     </el-dialog>
   </div>
@@ -200,25 +226,27 @@ async function handleSubmit() {
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-.toolbar h3 {
-  margin: 0;
-}
 .cover {
-  width: 64px;
-  height: 40px;
-  border-radius: 4px;
+  width: 60px;
+  height: 38px;
+  border-radius: 8px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: var(--bg-surface-secondary);
 }
+
 .cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.muted-text {
+  color: var(--ink-secondary);
+}
+
+.inline-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
 }
 </style>

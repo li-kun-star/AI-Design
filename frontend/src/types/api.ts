@@ -12,7 +12,19 @@ export type ReviewStatus = 'PRIVATE' | 'PENDING' | 'APPROVED' | 'REJECTED'
 export type OrderStatus = 'PENDING' | 'PAID' | 'CANCELLED'
 export type ExportPreset = 'WALLPAPER_9_16' | 'AVATAR_FRAME_1_1' | 'SOCIAL_3_4' | 'SOCIAL_1_1'
 export type FrameStyle = 'CLASSIC_GOLD' | 'NEON_GLOW' | 'MINIMAL_WHITE'
-export type AiCapability = 'STYLE_TRANSFER' | 'TEXT_CREATIVE' | 'DESIGN_ADVICE'
+export type AiCapability =
+  | 'STYLE_TRANSFER'
+  | 'TEXT_CREATIVE'
+  | 'DESIGN_ADVICE'
+  | 'AGENT_CHAT'
+  | 'IMAGE_GENERATION'
+  | 'COPYWRITING_DRAFT'
+
+export type SessionPreset = 'GENERAL' | 'IMAGE' | 'COPYWRITING'
+export type CollabStatus = 'SOLO' | 'ACTIVE' | 'CLOSED'
+export type ArtifactType = 'IMAGE' | 'TEXT'
+export type SenderType = 'USER' | 'ASSISTANT' | 'SYSTEM'
+export type AttachmentSourceType = 'UPLOAD' | 'WHITEBOARD_SNAPSHOT' | 'ARTIFACT_REF'
 
 export interface UserProfile {
   id: number
@@ -49,6 +61,88 @@ export interface StyleTemplate {
   updatedAt: string
 }
 
+export interface CreativeSessionSummary {
+  id: number
+  ownerUserId: number
+  ownerNickname: string
+  title: string
+  preset: SessionPreset
+  collabEnabled: boolean
+  roomCode: string | null
+  maxParticipants: number
+  collabStatus: CollabStatus
+  onlineCount: number
+  artifactCount: number
+  whiteboardBgUrl: string | null
+  lastActivityAt: string
+  createdAt: string
+}
+
+export interface SessionAttachmentItem {
+  id: number
+  attachmentKey: string
+  sourceType: AttachmentSourceType
+  fileUrl: string
+  mimeType: string
+  createdAt: string
+}
+
+export interface MessageAttachmentRef {
+  attachmentKey: string
+  sourceType: string
+  fileUrl: string
+}
+
+export interface ToolStepItem {
+  stepIndex: number
+  toolName: string
+  status: 'RUNNING' | 'SUCCESS' | 'FAILED'
+  summary: string
+  durationMs: number
+  artifactVersion: number | null
+}
+
+export interface SessionMessageItem {
+  id: number
+  sessionId: number
+  senderType: SenderType
+  senderUserId: number | null
+  senderNickname: string | null
+  content: string
+  mentionAi: boolean
+  attachments: MessageAttachmentRef[]
+  toolSteps: ToolStepItem[]
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  creditsCharged: number
+  createdAt: string
+}
+
+export interface SessionArtifactItem {
+  id: number
+  sessionId: number
+  versionNo: number
+  artifactType: ArtifactType
+  title: string
+  imageUrl: string | null
+  sourceImageUrl: string | null
+  styleTemplateId: number | null
+  styleName: string | null
+  textCategory: TextCategory | null
+  textContent: string | null
+  keywords: string | null
+  createdByUserId: number
+  createdByNickname: string
+  createdAt: string
+}
+
+export interface CreativeSessionDetail {
+  session: CreativeSessionSummary
+  messages: SessionMessageItem[]
+  artifacts: SessionArtifactItem[]
+}
+
 export interface WorkItem {
   id: number
   userId: number
@@ -68,37 +162,6 @@ export interface WorkItem {
   commentCount: number
   likedByMe: boolean
   publishedAt: string | null
-  createdAt: string
-}
-
-export interface ColorSuggestion {
-  hex: string
-  role: 'PRIMARY' | 'SECONDARY' | 'ACCENT'
-  usage: string
-}
-
-export interface DesignAdviceResponse {
-  colors: ColorSuggestion[]
-  compositionTips: string[]
-  remainingCredits: number
-}
-
-export interface StyleTransferResponse {
-  work: WorkItem
-  remainingCredits: number
-}
-
-export interface TextCreativeResponse {
-  textContent: string
-  remainingCredits: number
-}
-
-export interface WhiteboardRoom {
-  roomCode: string
-  inviteUrl: string
-  maxParticipants: number
-  status: 'ACTIVE' | 'CLOSED'
-  participantCount: number
   createdAt: string
 }
 
@@ -143,11 +206,13 @@ export interface DashboardMetrics {
   newWorksCount: number
   totalAiCalls: number
   aiSuccessRate: number
+  totalTokens: number
   dailyTrend: Array<{
     date: string
     dau: number
     aiCalls: number
     aiSuccessCalls: number
+    totalTokens: number
   }>
   capabilityStats: Array<{
     capability: AiCapability
@@ -155,5 +220,6 @@ export interface DashboardMetrics {
     successCalls: number
     failedCalls: number
     successRate: number
+    totalTokens: number
   }>
 }

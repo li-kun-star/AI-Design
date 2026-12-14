@@ -61,10 +61,13 @@ public abstract class IntegrationTestSupport {
     void resetTransactionalData() {
         jdbcTemplate.update("DELETE FROM user_daily_activity");
         jdbcTemplate.update("DELETE FROM ai_call_logs");
+        jdbcTemplate.update("DELETE FROM session_artifacts");
+        jdbcTemplate.update("DELETE FROM session_messages");
+        jdbcTemplate.update("DELETE FROM session_attachments");
+        jdbcTemplate.update("DELETE FROM creative_sessions");
         jdbcTemplate.update("DELETE FROM work_comments");
         jdbcTemplate.update("DELETE FROM work_likes");
         jdbcTemplate.update("DELETE FROM works");
-        jdbcTemplate.update("DELETE FROM whiteboard_rooms");
         jdbcTemplate.update("DELETE FROM recharge_orders");
         jdbcTemplate.update("DELETE FROM users");
     }

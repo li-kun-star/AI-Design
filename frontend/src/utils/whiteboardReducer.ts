@@ -16,10 +16,12 @@ export interface WsStroke {
 export interface WsParticipant {
   userId: number
   nickname: string
+  isOwner?: boolean
 }
 
 export interface WhiteboardState {
   seq: number
+  backgroundUrl: string | null
   strokes: WsStroke[]
   participants: WsParticipant[]
   closedReason: string | null
@@ -27,14 +29,14 @@ export interface WhiteboardState {
 
 export type WhiteboardServerMessage =
   | {
-      type: 'STATE_SYNC'
-      roomCode: string
+      type: 'WB_STATE_SYNC'
       seq: number
+      backgroundUrl: string | null
       participants: WsParticipant[]
       strokes: WsStroke[]
     }
   | {
-      type: 'STROKE_COMMITTED'
+      type: 'WB_STROKE_COMMITTED'
       seq: number
       authorUserId: number
       clientStrokeId?: string
@@ -44,14 +46,20 @@ export type WhiteboardServerMessage =
       points: WsPoint[]
     }
   | {
-      type: 'STROKE_UNDONE'
+      type: 'WB_STROKE_UNDONE'
       seq: number
       removedSeq: number
       actorUserId: number
     }
   | {
-      type: 'CANVAS_CLEARED'
+      type: 'WB_CANVAS_CLEARED'
       seq: number
+      actorUserId: number
+    }
+  | {
+      type: 'WB_BACKGROUND_UPDATED'
+      seq: number
+      backgroundUrl: string | null
       actorUserId: number
     }
   | {
@@ -59,7 +67,7 @@ export type WhiteboardServerMessage =
       participants: WsParticipant[]
     }
   | {
-      type: 'ROOM_CLOSED'
+      type: 'COLLAB_CLOSED'
       reason: string
     }
   | {
@@ -71,6 +79,7 @@ export type WhiteboardServerMessage =
 export function createInitialWhiteboardState(): WhiteboardState {
   return {
     seq: 0,
+    backgroundUrl: null,
     strokes: [],
     participants: [],
     closedReason: null
@@ -82,14 +91,15 @@ export function applyWhiteboardMessage(
   msg: WhiteboardServerMessage
 ): WhiteboardState {
   switch (msg.type) {
-    case 'STATE_SYNC':
+    case 'WB_STATE_SYNC':
       return {
         seq: msg.seq,
+        backgroundUrl: msg.backgroundUrl,
         strokes: [...msg.strokes],
         participants: [...msg.participants],
         closedReason: null
       }
-    case 'STROKE_COMMITTED':
+    case 'WB_STROKE_COMMITTED':
       return {
         ...state,
         seq: msg.seq,
@@ -106,17 +116,23 @@ export function applyWhiteboardMessage(
           }
         ]
       }
-    case 'STROKE_UNDONE':
+    case 'WB_STROKE_UNDONE':
       return {
         ...state,
         seq: msg.seq,
         strokes: state.strokes.filter((s) => s.seq !== msg.removedSeq)
       }
-    case 'CANVAS_CLEARED':
+    case 'WB_CANVAS_CLEARED':
       return {
         ...state,
         seq: msg.seq,
         strokes: []
+      }
+    case 'WB_BACKGROUND_UPDATED':
+      return {
+        ...state,
+        seq: msg.seq,
+        backgroundUrl: msg.backgroundUrl
       }
     case 'PARTICIPANT_JOINED':
     case 'PARTICIPANT_LEFT':
@@ -124,7 +140,7 @@ export function applyWhiteboardMessage(
         ...state,
         participants: [...msg.participants]
       }
-    case 'ROOM_CLOSED':
+    case 'COLLAB_CLOSED':
       return {
         ...state,
         closedReason: msg.reason

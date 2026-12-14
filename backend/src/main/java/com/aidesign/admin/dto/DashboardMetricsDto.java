@@ -11,6 +11,7 @@ public record DashboardMetricsDto(
         long newWorksCount,
         long totalAiCalls,
         double aiSuccessRate,
+        long totalTokens,
         List<DailyTrendPoint> dailyTrend,
         List<CapabilityStat> capabilityStats
 ) {
@@ -19,7 +20,8 @@ public record DashboardMetricsDto(
             LocalDate date,
             long dau,
             long aiCalls,
-            long aiSuccessCalls
+            long aiSuccessCalls,
+            long totalTokens
     ) {
     }
 
@@ -28,7 +30,8 @@ public record DashboardMetricsDto(
             long totalCalls,
             long successCalls,
             long failedCalls,
-            double successRate
+            double successRate,
+            long totalTokens
     ) {
     }
 }

@@ -58,7 +58,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/admin/auth/login", "/api/payments/callback").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/files/**", "/api/gallery/works", "/api/gallery/works/*", "/api/gallery/works/*/comments").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/ws/whiteboard/**").permitAll()
+                        .requestMatchers("/ws/sessions/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").hasRole("USER")
                         .anyRequest().permitAll()

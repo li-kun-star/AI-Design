@@ -17,25 +17,25 @@ export const routes: RouteRecordRaw[] = [
     children: [
       {
         path: '',
-        redirect: '/studio'
+        redirect: '/workspace'
+      },
+      {
+        path: 'workspace',
+        name: 'Workspace',
+        component: () => import('@/views/creator/WorkspaceView.vue'),
+        meta: { portal: 'creator', requiresAuth: true }
       },
       {
         path: 'studio',
-        name: 'Studio',
-        component: () => import('@/views/creator/StudioView.vue'),
-        meta: { portal: 'creator', requiresAuth: true }
+        redirect: '/workspace'
       },
       {
         path: 'text-workshop',
-        name: 'TextWorkshop',
-        component: () => import('@/views/creator/TextWorkshopView.vue'),
-        meta: { portal: 'creator', requiresAuth: true }
+        redirect: '/workspace'
       },
       {
         path: 'whiteboard',
-        name: 'Whiteboard',
-        component: () => import('@/views/creator/WhiteboardView.vue'),
-        meta: { portal: 'creator', requiresAuth: true }
+        redirect: (to) => ({ path: '/workspace', query: to.query })
       },
       {
         path: 'gallery',
@@ -168,7 +168,7 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.meta.guestOnly && creatorAuth.isAuthenticated) {
-    return { path: '/studio' }
+    return { path: '/workspace' }
   }
   return true
 })

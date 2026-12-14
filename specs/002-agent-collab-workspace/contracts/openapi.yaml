@@ -1,0 +1,561 @@
+openapi: 3.0.3
+info:
+  title: AI-Design Platform API (v2.0 Agent Collaborative Workspace)
+  version: 2.0.0
+  description: >
+    REST API contract for the unified AI Creative Workspace, ReAct Multimodal Agent sessions,
+    collaborative rooms, artifacts, Inspiration Gallery, personal works, recharge payments,
+    and Admin Management Console. Legacy single-turn AI endpoints (/api/ai/*) and standalone
+    whiteboard endpoints (/api/whiteboard/*) are removed in v2.0.
+servers:
+  - url: http://localhost:8080
+
+components:
+  securitySchemes:
+    CreatorBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    AdminBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+    SessionPreset:
+      type: string
+      enum: [GENERAL, IMAGE, COPYWRITING]
+
+    CollabStatus:
+      type: string
+      enum: [SOLO, ACTIVE, CLOSED]
+
+    ArtifactType:
+      type: string
+      enum: [IMAGE, TEXT]
+
+    TextCategory:
+      type: string
+      enum: [STORY, COPYWRITING]
+
+    AiCapability:
+      type: string
+      enum:
+        - STYLE_TRANSFER
+        - TEXT_CREATIVE
+        - DESIGN_ADVICE
+        - AGENT_CHAT
+        - IMAGE_GENERATION
+        - COPYWRITING_DRAFT
+
+    CreativeSessionSummary:
+      type: object
+      required: [id, ownerUserId, title, preset, collabEnabled, collabStatus, maxParticipants, lastActivityAt, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        ownerUserId: { type: integer, format: int64 }
+        ownerNickname: { type: string }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        preset: { $ref: '#/components/schemas/SessionPreset' }
+        collabEnabled: { type: boolean }
+        roomCode: { type: string, nullable: true }
+        maxParticipants: { type: integer, minimum: 2, maximum: 6 }
+        collabStatus: { $ref: '#/components/schemas/CollabStatus' }
+        onlineCount: { type: integer, minimum: 0 }
+        artifactCount: { type: integer, minimum: 0 }
+        whiteboardBgUrl: { type: string, nullable: true }
+        lastActivityAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    SessionAttachmentDto:
+      type: object
+      required: [id, attachmentKey, sourceType, fileUrl, mimeType, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        attachmentKey: { type: string }
+        sourceType: { type: string, enum: [UPLOAD, WHITEBOARD_SNAPSHOT, ARTIFACT_REF] }
+        fileUrl: { type: string }
+        mimeType: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ToolStepDto:
+      type: object
+      required: [stepIndex, toolName, status, summary, durationMs]
+      properties:
+        stepIndex: { type: integer }
+        toolName: { type: string }
+        status: { type: string, enum: [RUNNING, SUCCESS, FAILED] }
+        summary: { type: string }
+        durationMs: { type: integer }
+        artifactVersion: { type: integer, nullable: true }
+
+    SessionMessageDto:
+      type: object
+      required: [id, sessionId, senderType, content, mentionAi, promptTokens, completionTokens, totalTokens, creditsCharged, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        sessionId: { type: integer, format: int64 }
+        senderType: { type: string, enum: [USER, ASSISTANT, SYSTEM] }
+        senderUserId: { type: integer, format: int64, nullable: true }
+        senderNickname: { type: string, nullable: true }
+        content: { type: string }
+        mentionAi: { type: boolean }
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              attachmentKey: { type: string }
+              sourceType: { type: string }
+              fileUrl: { type: string }
+        toolSteps:
+          type: array
+          items: { $ref: '#/components/schemas/ToolStepDto' }
+        promptTokens: { type: integer }
+        completionTokens: { type: integer }
+        totalTokens: { type: integer }
+        creditsCharged: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    SessionArtifactDto:
+      type: object
+      required: [id, sessionId, versionNo, artifactType, title, createdByUserId, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        sessionId: { type: integer, format: int64 }
+        versionNo: { type: integer }
+        artifactType: { $ref: '#/components/schemas/ArtifactType' }
+        title: { type: string }
+        imageUrl: { type: string, nullable: true }
+        sourceImageUrl: { type: string, nullable: true }
+        styleTemplateId: { type: integer, format: int64, nullable: true }
+        styleName: { type: string, nullable: true }
+        textCategory: { $ref: '#/components/schemas/TextCategory', nullable: true }
+        textContent: { type: string, nullable: true }
+        keywords: { type: string, nullable: true }
+        createdByUserId: { type: integer, format: int64 }
+        createdByNickname: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    CreativeSessionDetail:
+      type: object
+      required: [session, messages, artifacts]
+      properties:
+        session: { $ref: '#/components/schemas/CreativeSessionSummary' }
+        messages:
+          type: array
+          items: { $ref: '#/components/schemas/SessionMessageDto' }
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/SessionArtifactDto' }
+
+    CreateSessionRequest:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        preset: { $ref: '#/components/schemas/SessionPreset', default: GENERAL }
+
+    UpdateSessionRequest:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        preset: { $ref: '#/components/schemas/SessionPreset' }
+
+    EnableCollabRequest:
+      type: object
+      properties:
+        maxParticipants: { type: integer, minimum: 2, maximum: 6, default: 6 }
+
+    UpdateTextArtifactRequest:
+      type: object
+      required: [textContent]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        textContent: { type: string, minLength: 1, maxLength: 5000 }
+
+    SaveArtifactToWorkRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        textContent: { type: string, maxLength: 5000, nullable: true }
+
+    ExportImageRequest:
+      type: object
+      required: [preset]
+      properties:
+        preset: { type: string, enum: [WALLPAPER_9_16, AVATAR_FRAME_1_1, SOCIAL_3_4, SOCIAL_1_1] }
+        frameStyle: { type: string, enum: [CLASSIC_GOLD, NEON_GLOW, MINIMAL_WHITE], nullable: true }
+
+    DashboardMetricsDto:
+      type: object
+      required: [range, totalDau, newWorksCount, totalAiCalls, aiSuccessRate, totalTokens, dailyTrend, capabilityStats]
+      properties:
+        range: { type: string, enum: [today, 7d, 30d] }
+        totalDau: { type: integer, format: int64 }
+        newWorksCount: { type: integer, format: int64 }
+        totalAiCalls: { type: integer, format: int64 }
+        aiSuccessRate: { type: number, format: double }
+        totalTokens: { type: integer, format: int64 }
+        dailyTrend:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              dau: { type: integer, format: int64 }
+              aiCalls: { type: integer, format: int64 }
+              aiSuccessCalls: { type: integer, format: int64 }
+              totalTokens: { type: integer, format: int64 }
+        capabilityStats:
+          type: array
+          items:
+            type: object
+            properties:
+              capability: { $ref: '#/components/schemas/AiCapability' }
+              totalCalls: { type: integer, format: int64 }
+              successCalls: { type: integer, format: int64 }
+              failedCalls: { type: integer, format: int64 }
+              successRate: { type: number, format: double }
+              totalTokens: { type: integer, format: int64 }
+
+paths:
+  # ==================== Workspace Sessions ====================
+  /api/sessions:
+    get:
+      summary: List current user's owned creative sessions (ordered by lastActivityAt DESC)
+      security: [{ CreatorBearerAuth: [] }]
+      responses:
+        '200':
+          description: Session summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CreativeSessionSummary' }
+    post:
+      summary: Create a new solo creative session
+      security: [{ CreatorBearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSessionRequest' }
+      responses:
+        '201':
+          description: Created session summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreativeSessionSummary' }
+
+  /api/sessions/join/{roomCode}:
+    get:
+      summary: Resolve an active collaborative session by 8-char room code
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: roomCode
+          in: path
+          required: true
+          schema: { type: string, minLength: 6, maxLength: 12 }
+      responses:
+        '200':
+          description: Active collaborative session detail (messages + artifacts)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreativeSessionDetail' }
+        '400': { description: Room closed }
+        '404': { description: Room not found }
+        '409': { description: Room full }
+
+  /api/sessions/{sessionId}:
+    get:
+      summary: Get full session detail (owner or active collaborative room participant)
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Session detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreativeSessionDetail' }
+    patch:
+      summary: Rename session or switch Agent preset (owner only)
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSessionRequest' }
+      responses:
+        '200':
+          description: Updated session summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreativeSessionSummary' }
+    delete:
+      summary: Delete a session owned by current user (closes active collab first)
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '204': { description: Deleted }
+
+  /api/sessions/{sessionId}/collab/enable:
+    post:
+      summary: Upgrade a solo session into a 2-6 participant collaborative room (owner only)
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnableCollabRequest' }
+      responses:
+        '200':
+          description: Updated collaborative session summary with roomCode
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreativeSessionSummary' }
+
+  /api/sessions/{sessionId}/collab/close:
+    post:
+      summary: Close collaboration for a session (owner only; owner retains solo access)
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Session returned to solo/closed collab state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreativeSessionSummary' }
+
+  # ==================== Attachments & Whiteboard ====================
+  /api/sessions/{sessionId}/attachments:
+    post:
+      summary: Upload a reference image or whiteboard PNG snapshot for this session
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, sourceType]
+              properties:
+                image: { type: string, format: binary }
+                sourceType: { type: string, enum: [UPLOAD, WHITEBOARD_SNAPSHOT] }
+      responses:
+        '201':
+          description: Stored attachment descriptor with session-scoped attachmentKey
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionAttachmentDto' }
+
+  /api/sessions/{sessionId}/whiteboard/snapshot-work:
+    post:
+      summary: Save current whiteboard PNG snapshot directly into requesting user's personal works
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, title]
+              properties:
+                image: { type: string, format: binary }
+                title: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '201': { description: Saved WHITEBOARD_IMAGE work owned by requesting user }
+
+  # ==================== Session Artifacts ====================
+  /api/sessions/{sessionId}/artifacts/{artifactId}:
+    patch:
+      summary: Edit a text artifact's title or content in place
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: artifactId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTextArtifactRequest' }
+      responses:
+        '200':
+          description: Updated artifact
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionArtifactDto' }
+
+  /api/sessions/{sessionId}/artifacts/{artifactId}/export:
+    post:
+      summary: Export an IMAGE session artifact as 9:16 wallpaper, 1:1 framed avatar, or 3:4/1:1 social PNG
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: artifactId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExportImageRequest' }
+      responses:
+        '200':
+          description: Exported PNG binary
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+
+  /api/sessions/{sessionId}/artifacts/{artifactId}/save-work:
+    post:
+      summary: Save a session artifact into the requesting user's personal works (PRIVATE)
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: artifactId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveArtifactToWorkRequest' }
+      responses:
+        '201': { description: Saved personal WorkDto owned by requesting user }
+
+  /api/sessions/{sessionId}/artifacts/{artifactId}/reference:
+    post:
+      summary: Register an IMAGE artifact as a reusable attachmentKey (art_vN) for next-turn editing
+      security: [{ CreatorBearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: artifactId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '201':
+          description: Attachment descriptor referencing this artifact image
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionAttachmentDto' }
+
+  # ==================== Preserved Core Endpoints ====================
+  /api/auth/register:
+    post: { summary: Register creator account (20 free credits) }
+  /api/auth/login:
+    post: { summary: Login creator account }
+  /api/users/me:
+    get: { summary: Fetch current creator profile & credits }
+  /api/styles:
+    get: { summary: List enabled style templates }
+  /api/works/mine:
+    get: { summary: List current creator's saved works }
+  /api/works/{id}/export:
+    post: { summary: Export saved image work in preset dimensions }
+  /api/works/{id}/publish:
+    post: { summary: Submit saved work for gallery moderation (PRIVATE/REJECTED -> PENDING) }
+  /api/gallery/works:
+    get: { summary: Public Inspiration Gallery feed (APPROVED only, category ALL/IMAGE/TEXT, sort LATEST/MOST_LIKED) }
+  /api/gallery/works/{id}:
+    get: { summary: Public Inspiration Gallery work detail }
+  /api/gallery/works/{id}/like:
+    post: { summary: Toggle like on approved gallery work (1 like per user) }
+  /api/gallery/works/{id}/comments:
+    get: { summary: List comments on approved gallery work (ASC) }
+    post: { summary: Add comment (1-300 chars) on approved gallery work }
+  /api/recharge/packages:
+    get: { summary: List enabled recharge packages }
+  /api/recharge/orders:
+    get: { summary: List current user's recharge orders }
+    post: { summary: Create recharge order }
+  /api/payments/callback:
+    post: { summary: Idempotent third-party payment callback }
+  /api/admin/auth/login:
+    post: { summary: Admin login }
+  /api/admin/dashboard:
+    get:
+      summary: Admin operational & AI monitoring dashboard (with totalTokens)
+      security: [{ AdminBearerAuth: [] }]
+      parameters:
+        - name: range
+          in: query
+          schema: { type: string, enum: [today, 7d, 30d], default: today }
+      responses:
+        '200':
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardMetricsDto' }
+  /api/admin/users:
+    get: { summary: List/search users }
+  /api/admin/users/{id}/status:
+    patch: { summary: Enable/disable user account }
+  /api/admin/works:
+    get: { summary: List works for review }
+  /api/admin/works/{id}/review:
+    post: { summary: Approve or reject pending work (reject requires 1-200 char reason) }
+  /api/admin/styles:
+    get: { summary: List all style templates }
+    post: { summary: Create style template }
+  /api/admin/styles/{id}:
+    put: { summary: Update style template }
+  /api/admin/orders:
+    get: { summary: Search all recharge orders }

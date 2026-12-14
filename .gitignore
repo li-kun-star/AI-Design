@@ -11,7 +11,7 @@ Thumbs.db
 .env
 .env.local
 uploads/
-storage/
+/storage/
 
 # Backend (Java / Maven)
 backend/target/

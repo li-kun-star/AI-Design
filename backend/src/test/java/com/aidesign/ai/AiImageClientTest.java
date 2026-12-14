@@ -123,6 +123,46 @@ class AiImageClientTest {
         assertThat(output).isEqualTo(resultPng);
     }
 
+    @Test
+    void openAiProtocolSupportsTextToImageWithoutReferenceImage() throws Exception {
+        byte[] resultPng = tinyPng(Color.MAGENTA);
+        AtomicReference<JsonNode> capturedBody = new AtomicReference<>();
+
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int port = server.getAddress().getPort();
+
+        server.createContext("/compatible-mode/v1/images/generations", exchange -> {
+            capturedBody.set(objectMapper.readTree(exchange.getRequestBody().readAllBytes()));
+            String respJson = objectMapper.writeValueAsString(java.util.Map.of(
+                    "data", java.util.List.of(java.util.Map.of(
+                            "b64_json", Base64.getEncoder().encodeToString(resultPng)
+                    ))
+            ));
+            byte[] bytes = respJson.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+
+        AiImageClient client = new AiImageClient(
+                RestClient.builder(),
+                objectMapper,
+                "http://127.0.0.1:" + port + "/compatible-mode/v1",
+                "sk-test-key",
+                "qwen-image-3.0",
+                "OPENAI",
+                15000
+        );
+
+        byte[] output = client.generateImage("neon night city poster", null, null, "9:16");
+        assertThat(output).isEqualTo(resultPng);
+        assertThat(capturedBody.get().has("image")).isFalse();
+        assertThat(capturedBody.get().path("size").asText()).isEqualTo("768x1344");
+        assertThat(capturedBody.get().path("prompt").asText()).isEqualTo("neon night city poster");
+    }
+
     private byte[] tinyPng(Color color) throws IOException {
         BufferedImage img = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < 4; y++) {

@@ -23,6 +23,9 @@ public class AiCallLog {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @Column(name = "session_id")
+    private Long sessionId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private AiCapability capability;
@@ -40,6 +43,15 @@ public class AiCallLog {
     @Column(name = "credits_charged", nullable = false)
     private Integer creditsCharged;
 
+    @Column(name = "prompt_tokens", nullable = false)
+    private Integer promptTokens = 0;
+
+    @Column(name = "completion_tokens", nullable = false)
+    private Integer completionTokens = 0;
+
+    @Column(name = "total_tokens", nullable = false)
+    private Integer totalTokens = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -47,6 +59,15 @@ public class AiCallLog {
     void prePersist() {
         if (this.createdAt == null) {
             this.createdAt = Instant.now();
+        }
+        if (this.promptTokens == null) {
+            this.promptTokens = 0;
+        }
+        if (this.completionTokens == null) {
+            this.completionTokens = 0;
+        }
+        if (this.totalTokens == null) {
+            this.totalTokens = 0;
         }
     }
 
@@ -60,6 +81,14 @@ public class AiCallLog {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public Long getSessionId() {
+        return sessionId;
+    }
+
+    public void setSessionId(Long sessionId) {
+        this.sessionId = sessionId;
     }
 
     public AiCapability getCapability() {
@@ -100,6 +129,30 @@ public class AiCallLog {
 
     public void setCreditsCharged(Integer creditsCharged) {
         this.creditsCharged = creditsCharged;
+    }
+
+    public Integer getPromptTokens() {
+        return promptTokens;
+    }
+
+    public void setPromptTokens(Integer promptTokens) {
+        this.promptTokens = promptTokens;
+    }
+
+    public Integer getCompletionTokens() {
+        return completionTokens;
+    }
+
+    public void setCompletionTokens(Integer completionTokens) {
+        this.completionTokens = completionTokens;
+    }
+
+    public Integer getTotalTokens() {
+        return totalTokens;
+    }
+
+    public void setTotalTokens(Integer totalTokens) {
+        this.totalTokens = totalTokens;
     }
 
     public Instant getCreatedAt() {

@@ -41,10 +41,41 @@ public class UserCreditService {
         return getRemainingCredits(userId);
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public DeductionResult deductCreditsUpToAvailable(Long userId, int requestedAmount) {
+        if (requestedAmount <= 0) {
+            return new DeductionResult(0, getRemainingCredits(userId));
+        }
+        User before = userRepository.findById(userId)
+                .orElseThrow(() -> DomainException.notFound("USER_NOT_FOUND", "User not found"));
+        int actualDeducted = Math.min(requestedAmount, before.getCredits());
+        if (actualDeducted > 0) {
+            userRepository.deductCreditsUpToAvailable(userId, requestedAmount);
+        }
+        int remaining = getRemainingCredits(userId);
+        return new DeductionResult(actualDeducted, remaining);
+    }
+
+    @Transactional(readOnly = true)
+    public void requireMinimumCredits(Long userId, int minCredits) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> DomainException.notFound("USER_NOT_FOUND", "User not found"));
+        if (user.getStatus() != AccountStatus.ACTIVE) {
+            throw DomainException.forbidden("ACCOUNT_DISABLED", "Creator account is disabled");
+        }
+        if (user.getCredits() < minCredits) {
+            throw DomainException.paymentRequired(
+                    "Insufficient credits: required at least " + minCredits + ", available " + user.getCredits());
+        }
+    }
+
     @Transactional(readOnly = true)
     public int getRemainingCredits(Long userId) {
         return userRepository.findById(userId)
                 .map(User::getCredits)
                 .orElseThrow(() -> DomainException.notFound("USER_NOT_FOUND", "User not found"));
+    }
+
+    public record DeductionResult(int actualDeducted, int remainingCredits) {
     }
 }

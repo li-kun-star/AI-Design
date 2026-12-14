@@ -48,9 +48,9 @@ class AdminDashboardAccuracyIntegrationTest extends IntegrationTestSupport {
         jdbcTemplate.update("INSERT INTO user_daily_activity (active_date, user_id) VALUES (?, ?)",
                 LocalDate.now(ZONE), user.getId());
 
-        saveAiCall(user.getId(), AiCapability.STYLE_TRANSFER, AiCallStatus.SUCCESS, 1200, 2);
-        saveAiCall(user.getId(), AiCapability.TEXT_CREATIVE, AiCallStatus.SUCCESS, 800, 1);
-        saveAiCall(user.getId(), AiCapability.DESIGN_ADVICE, AiCallStatus.FAILED, 5000, 0);
+        saveAiCall(user.getId(), AiCapability.AGENT_CHAT, AiCallStatus.SUCCESS, 1200, 2, 1500);
+        saveAiCall(user.getId(), AiCapability.IMAGE_GENERATION, AiCallStatus.SUCCESS, 3800, 2, 0);
+        saveAiCall(user.getId(), AiCapability.AGENT_CHAT, AiCallStatus.FAILED, 5000, 0, 0);
         saveWork(user.getId(), "作品一");
         saveWork(user.getId(), "作品二");
 
@@ -61,6 +61,7 @@ class AdminDashboardAccuracyIntegrationTest extends IntegrationTestSupport {
         assertThat(metrics.newWorksCount()).isEqualTo(2);
         assertThat(metrics.totalAiCalls()).isEqualTo(3);
         assertThat(metrics.aiSuccessRate()).isEqualTo(66.67);
+        assertThat(metrics.totalTokens()).isEqualTo(1500);
         assertThat(metrics.dailyTrend()).hasSize(1);
 
         DashboardMetricsDto.DailyTrendPoint today = metrics.dailyTrend().get(0);
@@ -68,15 +69,16 @@ class AdminDashboardAccuracyIntegrationTest extends IntegrationTestSupport {
         assertThat(today.dau()).isEqualTo(1);
         assertThat(today.aiCalls()).isEqualTo(3);
         assertThat(today.aiSuccessCalls()).isEqualTo(2);
+        assertThat(today.totalTokens()).isEqualTo(1500);
 
         Map<AiCapability, DashboardMetricsDto.CapabilityStat> stats = metrics.capabilityStats().stream()
                 .collect(java.util.stream.Collectors.toMap(
                         DashboardMetricsDto.CapabilityStat::capability, stat -> stat));
-        assertThat(stats.get(AiCapability.STYLE_TRANSFER).successRate()).isEqualTo(100.0);
-        assertThat(stats.get(AiCapability.STYLE_TRANSFER).totalCalls()).isEqualTo(1);
-        assertThat(stats.get(AiCapability.TEXT_CREATIVE).successCalls()).isEqualTo(1);
-        assertThat(stats.get(AiCapability.DESIGN_ADVICE).failedCalls()).isEqualTo(1);
-        assertThat(stats.get(AiCapability.DESIGN_ADVICE).successRate()).isEqualTo(0.0);
+        assertThat(stats.get(AiCapability.AGENT_CHAT).successRate()).isEqualTo(50.0);
+        assertThat(stats.get(AiCapability.AGENT_CHAT).totalCalls()).isEqualTo(2);
+        assertThat(stats.get(AiCapability.AGENT_CHAT).totalTokens()).isEqualTo(1500);
+        assertThat(stats.get(AiCapability.IMAGE_GENERATION).successCalls()).isEqualTo(1);
+        assertThat(stats.get(AiCapability.IMAGE_GENERATION).successRate()).isEqualTo(100.0);
 
         assertThatMetricsMatchTransactionalLogs(metrics);
     }
@@ -139,6 +141,16 @@ class AdminDashboardAccuracyIntegrationTest extends IntegrationTestSupport {
             AiCallStatus status,
             int durationMs,
             int creditsCharged) {
+        saveAiCall(userId, capability, status, durationMs, creditsCharged, 0);
+    }
+
+    private void saveAiCall(
+            Long userId,
+            AiCapability capability,
+            AiCallStatus status,
+            int durationMs,
+            int creditsCharged,
+            int totalTokens) {
         AiCallLog log = new AiCallLog();
         log.setUserId(userId);
         log.setCapability(capability);
@@ -146,6 +158,7 @@ class AdminDashboardAccuracyIntegrationTest extends IntegrationTestSupport {
         log.setDurationMs(durationMs);
         log.setErrorSummary(status == AiCallStatus.FAILED ? "simulated failure" : null);
         log.setCreditsCharged(creditsCharged);
+        log.setTotalTokens(totalTokens);
         aiCallLogRepository.save(log);
     }
 

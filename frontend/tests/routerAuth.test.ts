@@ -166,4 +166,18 @@ describe('auth route isolation and token expiration recovery', () => {
     await router.push('/gallery')
     expect(router.currentRoute.value.path).toBe('/gallery')
   })
+
+  it('redirects legacy studio, text-workshop, and whiteboard routes to workspace (then login when unauthenticated)', async () => {
+    await router.push('/studio')
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe('/workspace')
+
+    await router.push('/text-workshop')
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe('/workspace')
+
+    await router.push('/whiteboard?room=AB12CD34')
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe('/workspace?room=AB12CD34')
+  })
 })

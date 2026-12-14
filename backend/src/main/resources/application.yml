@@ -45,13 +45,19 @@ app:
       base-url: ${AI_TEXT_BASE_URL:https://api.deepseek.com/v1}
       api-key: ${AI_TEXT_API_KEY:}
       model: ${AI_TEXT_MODEL:deepseek-chat}
-      timeout-ms: 30000
+      timeout-ms: ${AI_TEXT_TIMEOUT_MS:60000}
     image:
       base-url: ${AI_IMAGE_BASE_URL:}
       api-key: ${AI_IMAGE_API_KEY:}
       model: ${AI_IMAGE_MODEL:qwen-image-3.0}
       protocol: ${AI_IMAGE_PROTOCOL:OPENAI}
       timeout-ms: ${AI_IMAGE_TIMEOUT_MS:180000}
+    agent:
+      max-iters: ${AI_AGENT_MAX_ITERS:5}
+      history-window: ${AI_AGENT_HISTORY_WINDOW:30}
+    billing:
+      tokens-per-credit: ${AI_BILLING_TOKENS_PER_CREDIT:1000}
+      image-tool-credits: ${AI_BILLING_IMAGE_TOOL_CREDITS:2}
   payment:
     mode: ${PAYMENT_MODE:sandbox}
     callback-secret: ${PAYMENT_CALLBACK_SECRET:sandbox-payment-hmac-secret}

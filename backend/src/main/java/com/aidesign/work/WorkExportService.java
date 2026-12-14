@@ -27,8 +27,14 @@ public class WorkExportService {
         if (work.getWorkType() == WorkType.CREATIVE_TEXT || work.getImageUrl() == null || work.getImageUrl().isBlank()) {
             throw DomainException.badRequest("EXPORT_NOT_SUPPORTED", "Only image works can be exported");
         }
+        return exportImageByUrl(work.getImageUrl(), preset, frameStyle);
+    }
 
-        Path imagePath = storageService.resolveStoredPathFromUrl(work.getImageUrl());
+    public byte[] exportImageByUrl(String imageUrl, ExportPreset preset, FrameStyle frameStyle) {
+        if (imageUrl == null || imageUrl.isBlank()) {
+            throw DomainException.badRequest("EXPORT_NOT_SUPPORTED", "Image URL is required for export");
+        }
+        Path imagePath = storageService.resolveStoredPathFromUrl(imageUrl);
         BufferedImage source;
         try {
             source = ImageIO.read(imagePath.toFile());

@@ -20,6 +20,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     int deductCreditsAtomically(@Param("userId") Long userId, @Param("amount") int amount);
 
     @Modifying
+    @Query("UPDATE User u SET u.credits = CASE WHEN u.credits >= :amount THEN u.credits - :amount ELSE 0 END WHERE u.id = :userId")
+    int deductCreditsUpToAvailable(@Param("userId") Long userId, @Param("amount") int amount);
+
+    @Modifying
     @Query("UPDATE User u SET u.credits = u.credits + :amount WHERE u.id = :userId")
     int addCreditsAtomically(@Param("userId") Long userId, @Param("amount") int amount);
 

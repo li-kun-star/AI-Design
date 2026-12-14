@@ -20,7 +20,9 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -59,33 +61,55 @@ public class AiImageClient {
         this.protocol = protocol == null ? "OPENAI" : protocol.trim();
     }
 
-    public byte[] applyStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
+    /**
+     * Generates a PNG image. Supports both text-to-image (referenceImageBytes == null)
+     * and image-to-image / style transfer / whiteboard sketch redraw (referenceImageBytes != null).
+     */
+    public byte[] generateImage(String prompt, byte[] referenceImageBytes, String referenceExtension, String aspectRatio) {
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             throw DomainException.badGateway("AI_IMAGE_NOT_CONFIGURED",
-                    "AI image style transfer service is not configured");
+                    "AI image generation service is not configured");
+        }
+        String cleanedPrompt = prompt == null ? "" : prompt.trim();
+        if (cleanedPrompt.isEmpty()) {
+            throw DomainException.badRequest("INVALID_PROMPT", "Image generation prompt cannot be blank");
         }
         try {
             byte[] result = switch (protocol.toUpperCase(Locale.ROOT)) {
-                case "GEMINI" -> applyGeminiStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
-                case "OPENAI" -> applyOpenAiStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
-                default -> applyCustomStyleTransfer(sourceImageBytes, sourceExtension, stylePrompt);
+                case "GEMINI" -> generateWithGemini(cleanedPrompt, referenceImageBytes, referenceExtension);
+                case "OPENAI" -> generateWithOpenAi(cleanedPrompt, referenceImageBytes, referenceExtension, aspectRatio);
+                default -> generateWithCustom(cleanedPrompt, referenceImageBytes, referenceExtension, aspectRatio);
             };
             return toPng(result);
         } catch (DomainException ex) {
             throw ex;
         } catch (Exception ex) {
             throw DomainException.badGateway("AI_IMAGE_SERVICE_ERROR",
-                    "AI image style transfer failed: " + ex.getMessage());
+                    "AI image generation failed: " + ex.getMessage());
         }
     }
 
-    private byte[] applyCustomStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
-        Map<String, Object> payload = Map.of(
-                "imageBase64", Base64.getEncoder().encodeToString(sourceImageBytes),
-                "imageFormat", sourceExtension,
-                "stylePrompt", stylePrompt,
-                "preserveComposition", true
-        );
+    /**
+     * Convenience wrapper for image style transfer / composition-preserving restyling.
+     */
+    public byte[] applyStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
+        String prompt = "请以这张图片为基础进行风格迁移：保持原图的构图、主体位置与画面比例不变，"
+                + "只改变艺术风格与质感。风格要求：" + stylePrompt + "。直接输出处理后的图片。";
+        return generateImage(prompt, sourceImageBytes, sourceExtension, null);
+    }
+
+    private byte[] generateWithCustom(String prompt, byte[] referenceImageBytes, String referenceExtension, String aspectRatio) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("stylePrompt", prompt);
+        payload.put("prompt", prompt);
+        if (aspectRatio != null && !aspectRatio.isBlank()) {
+            payload.put("aspectRatio", aspectRatio.trim());
+        }
+        if (referenceImageBytes != null && referenceImageBytes.length > 0) {
+            payload.put("imageBase64", Base64.getEncoder().encodeToString(referenceImageBytes));
+            payload.put("imageFormat", referenceExtension == null ? "png" : referenceExtension);
+            payload.put("preserveComposition", true);
+        }
 
         StyleTransferApiResponse response = restClient.post()
                 .uri(baseUrl)
@@ -101,23 +125,27 @@ public class AiImageClient {
         return Base64.getDecoder().decode(response.imageBase64());
     }
 
-    private byte[] applyOpenAiStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
-        String prompt = buildStylePrompt(stylePrompt);
-        PreparedImage prepared;
-        try {
-            prepared = prepareInputImage(sourceImageBytes, sourceExtension);
-        } catch (IOException ex) {
-            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to process the source image");
+    private byte[] generateWithOpenAi(String prompt, byte[] referenceImageBytes, String referenceExtension, String aspectRatio) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("prompt", prompt);
+
+        String resolvedSize = mapAspectRatioToSize(aspectRatio);
+        if (resolvedSize != null) {
+            body.put("size", resolvedSize);
         }
 
-        String dataUri = "data:" + prepared.mimeType() + ";base64,"
-                + Base64.getEncoder().encodeToString(prepared.bytes());
-
-        Map<String, Object> body = Map.of(
-                "model", model,
-                "prompt", prompt,
-                "image", dataUri
-        );
+        if (referenceImageBytes != null && referenceImageBytes.length > 0) {
+            PreparedImage prepared;
+            try {
+                prepared = prepareInputImage(referenceImageBytes, referenceExtension);
+            } catch (IOException ex) {
+                throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to process the reference image");
+            }
+            String dataUri = "data:" + prepared.mimeType() + ";base64,"
+                    + Base64.getEncoder().encodeToString(prepared.bytes());
+            body.put("image", dataUri);
+        }
 
         byte[] payload;
         try {
@@ -169,41 +197,24 @@ public class AiImageClient {
         throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned no image output");
     }
 
-    private byte[] downloadImage(String imageUrl) {
-        byte[] bytes = restClient.get()
-                .uri(URI.create(imageUrl))
-                .exchange((request, response) -> {
-                    int status = response.getStatusCode().value();
-                    byte[] responseBytes = response.getBody().readAllBytes();
-                    if (status >= 400) {
-                        throw DomainException.badGateway("AI_IMAGE_SERVICE_ERROR",
-                                "Failed to download generated image (HTTP " + status + ")");
-                    }
-                    return responseBytes;
-                });
-        if (bytes == null || bytes.length == 0) {
-            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Generated image URL returned empty body");
+    private byte[] generateWithGemini(String prompt, byte[] referenceImageBytes, String referenceExtension) {
+        List<Map<String, Object>> parts = new ArrayList<>();
+        parts.add(Map.of("text", prompt));
+        if (referenceImageBytes != null && referenceImageBytes.length > 0) {
+            PreparedImage prepared;
+            try {
+                prepared = prepareInputImage(referenceImageBytes, referenceExtension);
+            } catch (IOException ex) {
+                throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to process the reference image");
+            }
+            parts.add(Map.of("inline_data", Map.of(
+                    "mime_type", prepared.mimeType(),
+                    "data", Base64.getEncoder().encodeToString(prepared.bytes())
+            )));
         }
-        return bytes;
-    }
 
-    private byte[] applyGeminiStyleTransfer(byte[] sourceImageBytes, String sourceExtension, String stylePrompt) {
-        String prompt = buildStylePrompt(stylePrompt);
-
-        PreparedImage prepared;
-        try {
-            prepared = prepareInputImage(sourceImageBytes, sourceExtension);
-        } catch (IOException ex) {
-            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Failed to process the source image");
-        }
         Map<String, Object> body = Map.of(
-                "contents", List.of(Map.of("parts", List.of(
-                        Map.of("text", prompt),
-                        Map.of("inline_data", Map.of(
-                                "mime_type", prepared.mimeType(),
-                                "data", Base64.getEncoder().encodeToString(prepared.bytes())
-                        ))
-                ))),
+                "contents", List.of(Map.of("parts", parts)),
                 "generationConfig", Map.of("responseModalities", List.of("TEXT", "IMAGE"))
         );
 
@@ -251,9 +262,36 @@ public class AiImageClient {
         throw DomainException.badGateway("AI_INVALID_RESPONSE", "AI image service returned no image output");
     }
 
-    private String buildStylePrompt(String stylePrompt) {
-        return "请以这张图片为基础进行风格迁移：保持原图的构图、主体位置与画面比例不变，"
-                + "只改变艺术风格与质感。风格要求：" + stylePrompt + "。直接输出处理后的图片。";
+    private byte[] downloadImage(String imageUrl) {
+        byte[] bytes = restClient.get()
+                .uri(URI.create(imageUrl))
+                .exchange((request, response) -> {
+                    int status = response.getStatusCode().value();
+                    byte[] responseBytes = response.getBody().readAllBytes();
+                    if (status >= 400) {
+                        throw DomainException.badGateway("AI_IMAGE_SERVICE_ERROR",
+                                "Failed to download generated image (HTTP " + status + ")");
+                    }
+                    return responseBytes;
+                });
+        if (bytes == null || bytes.length == 0) {
+            throw DomainException.badGateway("AI_INVALID_RESPONSE", "Generated image URL returned empty body");
+        }
+        return bytes;
+    }
+
+    private String mapAspectRatioToSize(String aspectRatio) {
+        if (aspectRatio == null || aspectRatio.isBlank()) {
+            return null;
+        }
+        return switch (aspectRatio.trim()) {
+            case "1:1" -> "1024x1024";
+            case "9:16" -> "768x1344";
+            case "16:9" -> "1344x768";
+            case "3:4" -> "896x1152";
+            case "4:3" -> "1152x896";
+            default -> null;
+        };
     }
 
     private PreparedImage prepareInputImage(byte[] sourceImageBytes, String sourceExtension) throws IOException {

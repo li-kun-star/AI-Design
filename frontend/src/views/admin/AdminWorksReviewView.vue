@@ -1,17 +1,31 @@
 <template>
   <div class="admin-works-page">
-    <div class="toolbar">
-      <el-radio-group v-model="reviewStatus" @change="loadWorks">
-        <el-radio-button value="PENDING">待审核</el-radio-button>
-        <el-radio-button value="APPROVED">已通过</el-radio-button>
-        <el-radio-button value="REJECTED">已驳回</el-radio-button>
-      </el-radio-group>
-      <el-button @click="loadWorks">刷新</el-button>
+    <div class="apple-page-header">
+      <div>
+        <h1 class="apple-page-title">作品审核</h1>
+        <p class="apple-page-desc">审核创作者投稿至灵感画廊的图像、白板快照与文本作品。</p>
+      </div>
+      <div class="toolbar-actions">
+        <div class="apple-segmented">
+          <button
+            v-for="opt in statusOptions"
+            :key="opt.value"
+            type="button"
+            :class="{ active: reviewStatus === opt.value }"
+            @click="selectStatus(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+        <button type="button" class="apple-btn apple-btn-sm apple-btn-outline" @click="loadWorks">
+          刷新列表
+        </button>
+      </div>
     </div>
 
-    <el-card shadow="never">
-      <el-table v-loading="loading" :data="works" stripe @row-click="openDetail">
-        <el-table-column label="预览" width="96">
+    <div class="apple-card-table">
+      <el-table v-loading="loading" :data="works" stripe class="clickable-table" @row-click="openDetail">
+        <el-table-column label="预览" width="94">
           <template #default="{ row }">
             <div class="thumb">
               <img v-if="row.workType !== 'CREATIVE_TEXT' && row.imageUrl" :src="row.imageUrl" :alt="row.title" />
@@ -19,30 +33,52 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="180" />
-        <el-table-column prop="authorNickname" label="作者" min-width="120" />
-        <el-table-column label="类型" width="120">
-          <template #default="{ row }">{{ workTypeLabel(row.workType) }}</template>
-        </el-table-column>
-        <el-table-column label="提交时间" min-width="180">
-          <template #default="{ row }">{{ new Date(row.createdAt).toLocaleString() }}</template>
-        </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column prop="title" label="标题" min-width="180">
           <template #default="{ row }">
-            <el-tag :type="statusTagType(row.reviewStatus)" size="small">
-              {{ statusLabel(row.reviewStatus) }}
-            </el-tag>
+            <strong>{{ row.title }}</strong>
           </template>
         </el-table-column>
-        <el-table-column v-if="reviewStatus === 'PENDING'" label="操作" width="180" fixed="right">
+        <el-table-column prop="authorNickname" label="作者" min-width="120" />
+        <el-table-column label="类型" width="120">
           <template #default="{ row }">
-            <el-button size="small" type="success" @click.stop="handleApprove(row)">通过</el-button>
-            <el-button size="small" type="danger" plain @click.stop="handleReject(row)">驳回</el-button>
+            <span class="apple-pill apple-pill-neutral">{{ workTypeLabel(row.workType) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="提交时间" min-width="180">
+          <template #default="{ row }">
+            <span class="tabular muted-text">{{ new Date(row.createdAt).toLocaleString() }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="110">
+          <template #default="{ row }">
+            <span class="apple-pill" :class="statusPillClass(row.reviewStatus)">
+              <span class="status-dot" :class="statusDotClass(row.reviewStatus)" />
+              {{ statusLabel(row.reviewStatus) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="reviewStatus === 'PENDING'" label="操作" width="160" fixed="right" align="right">
+          <template #default="{ row }">
+            <button
+              type="button"
+              class="apple-btn apple-btn-xs apple-btn-success-soft"
+              @click.stop="handleApprove(row)"
+            >
+              通过
+            </button>
+            <button
+              type="button"
+              class="apple-btn apple-btn-xs apple-btn-danger-soft"
+              style="margin-left: 6px"
+              @click.stop="handleReject(row)"
+            >
+              驳回
+            </button>
           </template>
         </el-table-column>
       </el-table>
       <el-empty v-if="!loading && works.length === 0" :description="emptyText" />
-    </el-card>
+    </div>
 
     <el-dialog v-model="detailOpen" :title="activeWork?.title || '作品详情'" width="560px">
       <template v-if="activeWork">
@@ -55,7 +91,9 @@
           <span v-if="activeWork.styleName"> · 风格：{{ activeWork.styleName }}</span>
           <span v-if="activeWork.keywords"> · 关键词：{{ activeWork.keywords }}</span>
         </p>
-        <p v-if="activeWork.rejectReason" class="reject-reason">驳回原因：{{ activeWork.rejectReason }}</p>
+        <div v-if="activeWork.rejectReason" class="reject-reason">
+          驳回原因：{{ activeWork.rejectReason }}
+        </div>
       </template>
       <template #footer>
         <template v-if="activeWork && activeWork.reviewStatus === 'PENDING'">
@@ -75,6 +113,12 @@ import { fetchAdminWorks, reviewAdminWork } from '@/api/admin'
 import { extractErrorMessage, isSessionExpiredError } from '@/api/client'
 import type { ReviewStatus, WorkItem, WorkType } from '@/types/api'
 
+const statusOptions: Array<{ value: ReviewStatus; label: string }> = [
+  { value: 'PENDING', label: '待审核' },
+  { value: 'APPROVED', label: '已通过' },
+  { value: 'REJECTED', label: '已驳回' }
+]
+
 const reviewStatus = ref<ReviewStatus>('PENDING')
 const works = ref<WorkItem[]>([])
 const loading = ref(false)
@@ -91,6 +135,12 @@ const emptyText = computed(() => {
 })
 
 onMounted(loadWorks)
+
+function selectStatus(val: ReviewStatus) {
+  if (reviewStatus.value === val) return
+  reviewStatus.value = val
+  loadWorks()
+}
 
 async function loadWorks() {
   loading.value = true
@@ -189,68 +239,102 @@ function statusLabel(status: ReviewStatus): string {
   return labels[status]
 }
 
-function statusTagType(status: ReviewStatus): 'info' | 'warning' | 'success' | 'danger' {
-  const types: Record<ReviewStatus, 'info' | 'warning' | 'success' | 'danger'> = {
-    PRIVATE: 'info',
-    PENDING: 'warning',
-    APPROVED: 'success',
-    REJECTED: 'danger'
+function statusPillClass(status: ReviewStatus): string {
+  const map: Record<ReviewStatus, string> = {
+    PRIVATE: 'apple-pill-neutral',
+    PENDING: 'apple-pill-amber',
+    APPROVED: 'apple-pill-green',
+    REJECTED: 'apple-pill-red'
   }
-  return types[status]
+  return map[status]
+}
+
+function statusDotClass(status: ReviewStatus): string {
+  const map: Record<ReviewStatus, string> = {
+    PRIVATE: 'dot-gray',
+    PENDING: 'dot-amber',
+    APPROVED: 'dot-green',
+    REJECTED: 'dot-red'
+  }
+  return map[status]
 }
 </script>
 
 <style scoped>
-.toolbar {
+.toolbar-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  gap: 10px;
 }
+
+.clickable-table :deep(tbody tr) {
+  cursor: pointer;
+}
+
 .thumb {
-  width: 64px;
-  height: 64px;
-  border-radius: 6px;
+  width: 58px;
+  height: 42px;
+  border-radius: 8px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: var(--bg-surface-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
 }
+
 .thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+
 .text-thumb {
-  font-size: 12px;
-  color: #64748b;
+  font-size: 11px;
+  color: var(--ink-secondary);
 }
+
+.muted-text {
+  color: var(--ink-secondary);
+}
+
+.detail-image {
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg-surface-secondary);
+  border: 1px solid var(--border-hairline);
+}
+
 .detail-image img {
   width: 100%;
   max-height: 360px;
   object-fit: contain;
-  background: #f8fafc;
-  border-radius: 8px;
+  display: block;
 }
+
 .detail-text {
-  background: #f8fafc;
-  padding: 14px;
-  border-radius: 8px;
-  line-height: 1.7;
+  background: var(--bg-surface-tertiary);
+  border: 1px solid var(--border-hairline);
+  padding: 16px;
+  border-radius: 14px;
+  line-height: 1.75;
   white-space: pre-wrap;
   max-height: 360px;
   overflow: auto;
 }
+
 .detail-meta {
-  margin: 12px 0 0;
+  margin: 14px 0 0;
   font-size: 13px;
-  color: #475569;
+  color: var(--ink-secondary);
 }
+
 .reject-reason {
-  margin-top: 8px;
-  color: #dc2626;
+  margin-top: 10px;
+  color: var(--ios-red);
+  background: var(--ios-red-soft);
+  padding: 8px 12px;
+  border-radius: 10px;
   font-size: 13px;
 }
 </style>

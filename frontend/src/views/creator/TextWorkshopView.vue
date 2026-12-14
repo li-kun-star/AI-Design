@@ -1,94 +1,142 @@
 <template>
   <div class="text-workshop">
-    <el-row :gutter="20">
-      <el-col :xs="24" :lg="10">
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-header">
-              <span>AI 文本创意坊</span>
-              <el-tag type="info">每次生成消耗 1 点数</el-tag>
-            </div>
-          </template>
+    <div class="apple-page-header">
+      <div>
+        <h1 class="apple-page-title">文本创意坊</h1>
+        <p class="apple-page-desc">输入 1–5 个灵感关键词，快速创作温润的创意故事或高转化社媒文案。</p>
+      </div>
+      <span class="apple-pill apple-pill-neutral">每次生成消耗 1 点数</span>
+    </div>
 
-          <el-form label-position="top">
-            <el-form-item label="创作类型">
-              <el-radio-group v-model="category">
-                <el-radio-button value="STORY">创意故事 (STORY)</el-radio-button>
-                <el-radio-button value="COPYWRITING">社媒文案 (COPYWRITING)</el-radio-button>
-              </el-radio-group>
-            </el-form-item>
+    <div class="workshop-grid">
+      <div class="apple-card">
+        <div class="field">
+          <div class="field-label"><span>创作类型</span></div>
+          <div class="apple-segmented full">
+            <button type="button" :class="{ active: category === 'STORY' }" @click="category = 'STORY'">
+              创意故事
+            </button>
+            <button
+              type="button"
+              :class="{ active: category === 'COPYWRITING' }"
+              @click="category = 'COPYWRITING'"
+            >
+              社媒文案
+            </button>
+          </div>
+        </div>
 
-            <el-form-item label="关键词 (1-5 个，单个不超过 20 字)">
-              <div class="keyword-input-row">
-                <el-input
-                  v-model="keywordInput"
-                  placeholder="输入关键词后按回车或点击添加"
-                  maxlength="20"
-                  @keyup.enter="addKeyword"
-                />
-                <el-button @click="addKeyword">添加</el-button>
-              </div>
-              <div class="tag-list">
-                <el-tag
-                  v-for="(kw, idx) in keywords"
-                  :key="kw + idx"
-                  closable
-                  @close="removeKeyword(idx)"
-                >
-                  {{ kw }}
-                </el-tag>
-              </div>
-            </el-form-item>
+        <div class="field">
+          <div class="field-label">
+            <span>灵感关键词</span>
+            <span class="field-hint tabular">{{ keywords.length }} / 5 个（单个 ≤ 20 字）</span>
+          </div>
+          <div class="keyword-input-row">
+            <el-input
+              v-model="keywordInput"
+              placeholder="输入关键词后按回车或点击添加"
+              maxlength="20"
+              @keyup.enter="addKeyword"
+            />
+            <button type="button" class="apple-btn apple-btn-secondary add-kw-btn" @click="addKeyword">
+              添加
+            </button>
+          </div>
+          <div v-if="keywords.length > 0" class="tag-list">
+            <span v-for="(kw, idx) in keywords" :key="kw + idx" class="kw-pill">
+              {{ kw }}
+              <button type="button" aria-label="移除关键词" @click="removeKeyword(idx)">×</button>
+            </span>
+          </div>
+          <div class="preset-kw-row">
+            <span class="preset-label">灵感推荐：</span>
+            <button
+              v-for="preset in quickPresets"
+              :key="preset"
+              type="button"
+              class="sample-chip"
+              @click="quickAddKeyword(preset)"
+            >
+              + {{ preset }}
+            </button>
+          </div>
+        </div>
 
-            <el-form-item label="补充说明（可选，最多 100 字）">
-              <el-input
-                v-model="contextNote"
-                type="textarea"
-                :rows="3"
-                maxlength="100"
-                show-word-limit
-                placeholder="例如：面向年轻设计师群体的温暖治愈风格"
-              />
-            </el-form-item>
+        <div class="field">
+          <div class="field-label">
+            <span>补充语境（可选）</span>
+            <span class="field-hint tabular">{{ contextNote.length }} / 100</span>
+          </div>
+          <el-input
+            v-model="contextNote"
+            type="textarea"
+            :rows="3"
+            maxlength="100"
+            placeholder="例如：面向年轻设计师群体的克制温暖叙事风格"
+          />
+        </div>
 
-            <el-button
-              type="primary"
-              :loading="generating"
-              :disabled="keywords.length === 0"
-              style="width: 100%"
+        <el-button
+          type="primary"
+          size="large"
+          :loading="generating"
+          :disabled="keywords.length === 0"
+          class="generate-btn"
+          @click="handleGenerate"
+        >
+          生成创意内容 · 消耗 1 点数
+        </el-button>
+      </div>
+
+      <div class="apple-card paper-card">
+        <div class="apple-card-header paper-header">
+          <div>
+            <h2 class="apple-card-title">创作稿纸</h2>
+            <p class="apple-card-subtitle">支持直接润色编辑，满意后可保存至个人作品库</p>
+          </div>
+          <div v-if="generatedText" class="result-actions">
+            <button
+              type="button"
+              class="apple-btn apple-btn-sm apple-btn-secondary"
+              :disabled="generating"
               @click="handleGenerate"
             >
-              生成创意内容 (1 点数)
-            </el-button>
-          </el-form>
-        </el-card>
-      </el-col>
+              重新生成
+            </button>
+            <button type="button" class="apple-btn apple-btn-sm apple-btn-secondary" @click="copyText">
+              复制
+            </button>
+            <button type="button" class="apple-btn apple-btn-sm apple-btn-primary" @click="openSaveModal">
+              保存到作品
+            </button>
+          </div>
+        </div>
 
-      <el-col :xs="24" :lg="14">
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-header">
-              <span>生成结果</span>
-              <div v-if="generatedText" class="result-actions">
-                <el-button size="small" @click="handleGenerate" :loading="generating">重新生成</el-button>
-                <el-button size="small" @click="copyText">复制内容</el-button>
-                <el-button size="small" type="success" @click="openSaveModal">保存到我的作品</el-button>
-              </div>
-            </div>
-          </template>
-
-          <el-input
-            v-if="generatedText"
+        <template v-if="generatedText">
+          <textarea
             v-model="generatedText"
-            type="textarea"
-            :rows="14"
+            class="paper-editor"
             maxlength="5000"
-            show-word-limit
+            placeholder="在这里继续润色你的内容…"
           />
-          <el-empty v-else description="输入关键词并点击生成，AI 将为您创作故事或社媒文案" />
-        </el-card>
-      </el-col>
-    </el-row>
+          <div class="paper-footer">
+            <span>类型：{{ category === 'STORY' ? '创意故事' : '社媒文案' }}</span>
+            <span class="tabular">{{ generatedText.length }} / 5000 字</span>
+          </div>
+        </template>
+
+        <div v-else class="empty-paper">
+          <div class="empty-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+          </div>
+          <div class="empty-title">空白稿纸已就绪</div>
+          <p class="empty-desc">在左侧添加 1–5 个灵感关键词并点击生成，AI 将为你撰写故事或社媒文案</p>
+        </div>
+      </div>
+    </div>
 
     <el-dialog v-model="saveOpen" title="保存文本作品" width="420px">
       <el-form label-position="top">
@@ -126,6 +174,8 @@ const saveOpen = ref(false)
 const saveTitle = ref('')
 const saving = ref(false)
 
+const quickPresets = ['晨雾', '独立书店', '极简美学', '老式电车']
+
 function addKeyword() {
   const kw = keywordInput.value.trim()
   if (!kw) return
@@ -141,6 +191,16 @@ function addKeyword() {
     keywords.value.push(kw)
   }
   keywordInput.value = ''
+}
+
+function quickAddKeyword(kw: string) {
+  if (keywords.value.length >= 5) {
+    ElMessage.warning('最多添加 5 个关键词')
+    return
+  }
+  if (!keywords.value.includes(kw)) {
+    keywords.value.push(kw)
+  }
 }
 
 function removeKeyword(idx: number) {
@@ -209,25 +269,192 @@ async function handleSave() {
 </script>
 
 <style scoped>
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 600;
+.workshop-grid {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 22px;
+  align-items: start;
 }
+
+.field {
+  margin-bottom: 20px;
+}
+
+.field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-bottom: 8px;
+}
+
+.field-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-tertiary);
+}
+
 .keyword-input-row {
   display: flex;
   gap: 8px;
-  width: 100%;
 }
+
+.add-kw-btn {
+  border-radius: var(--radius-sm);
+  padding: 0 16px;
+}
+
 .tag-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   margin-top: 10px;
 }
+
+.kw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px 5px 12px;
+  background: var(--bg-surface-secondary);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.kw-pill button {
+  border: none;
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--ink-secondary);
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  padding: 0;
+}
+
+.kw-pill button:hover {
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--ink-primary);
+}
+
+.preset-kw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.preset-label {
+  font-size: 12px;
+  color: var(--ink-tertiary);
+}
+
+.sample-chip {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: all 0.16s;
+}
+
+.sample-chip:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-subtle);
+}
+
+.generate-btn {
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+}
+
+.paper-header {
+  flex-wrap: wrap;
+}
+
 .result-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.paper-editor {
+  width: 100%;
+  min-height: 360px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: #fcfcfe;
+  padding: 22px 24px;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--ink-primary);
+  outline: none;
+  resize: vertical;
+  transition: all 0.18s var(--ease-apple);
+}
+
+.paper-editor:focus {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 3.5px rgba(0, 113, 227, 0.1);
+}
+
+.paper-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--ink-tertiary);
+}
+
+.empty-paper {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface-tertiary);
+  padding: 82px 24px;
+  text-align: center;
+}
+
+.empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+}
+
+.empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.empty-desc {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  margin: 6px 0 0;
+}
+
+@media (max-width: 1024px) {
+  .workshop-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

@@ -1,0 +1,31 @@
+<view class="container">
+  <!-- 风格模板横滑 -->
+  <view class="section-title">热门风格</view>
+  <scroll-view scroll-x class="style-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="style-item" wx:for="{{styles}}" wx:key="id" data-id="{{item.id}}" bindtap="onTapStyle">
+      <image class="style-cover" src="{{item.coverFullUrl}}" mode="aspectFill" />
+      <view class="style-name">{{item.name}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- 热门作品 -->
+  <view class="section-title">热门作品</view>
+
+  <view class="empty" wx:if="{{!loading && works.length === 0}}">
+    <view>还没有公开作品，去创作第一个吧～</view>
+  </view>
+
+  <view class="waterfall">
+    <view class="work-card" wx:for="{{works}}" wx:key="id" data-id="{{item.id}}" bindtap="onTapWork">
+      <image wx:if="{{item.imageFullUrl}}" class="work-img" src="{{item.imageFullUrl}}" mode="widthFix" />
+      <view wx:else class="text-work">
+        <text>{{item.textContent}}</text>
+      </view>
+      <view class="work-title">{{item.title}}</view>
+      <view class="work-meta">
+        <text class="author">{{item.authorNickname || '匿名'}}</text>
+        <text class="stats">👍 {{item.likeCount || 0}}　💬 {{item.commentCount || 0}}</text>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,89 @@
+<view class="container works-page">
+  <!-- 类型筛选 -->
+  <scroll-view scroll-x class="filter-scroll" enhanced show-scrollbar="{{false}}">
+    <view class="filter-chips">
+      <view
+        class="chip {{filterType === item.value ? 'active' : ''}}"
+        wx:for="{{filters}}"
+        wx:key="value"
+        data-value="{{item.value}}"
+        bindtap="selectFilter"
+      >{{item.label}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- 加载中 -->
+  <view class="empty" wx:if="{{loading}}">
+    <view class="empty-icon">⏳</view>
+    <view>加载中…</view>
+  </view>
+
+  <!-- 空状态 -->
+  <view class="empty" wx:elif="{{works.length === 0}}">
+    <view class="empty-icon">🖼️</view>
+    <view>暂无作品，快去创意工坊试试吧</view>
+  </view>
+
+  <!-- 作品列表 -->
+  <view class="work-card" wx:for="{{works}}" wx:key="id">
+    <!-- 图像类 -->
+    <image
+      wx:if="{{!item.isText && item.coverUrl}}"
+      class="work-thumb"
+      src="{{item.coverUrl}}"
+      mode="aspectFill"
+      data-url="{{item.coverUrl}}"
+      bindtap="previewImage"
+    />
+
+    <!-- 文本类 -->
+    <view class="text-preview" wx:else bindtap="toggleExpand" data-index="{{index}}">
+      <text class="pill pill-gray type-badge">{{item.typeText}}</text>
+      <text class="text-content {{item.expanded ? '' : 'clamp'}}">{{item.textContent}}</text>
+      <text class="expand-hint">{{item.expanded ? '收起' : '展开全文'}}</text>
+    </view>
+
+    <view class="work-info">
+      <view class="work-title-row">
+        <text class="work-title">{{item.title || '未命名作品'}}</text>
+        <view class="pill {{item.statusClass}}">
+          <view class="status-dot {{item.dotClass}}"></view>
+          <text>{{item.statusText}}</text>
+        </view>
+      </view>
+
+      <view class="reject-banner" wx:if="{{item.reviewStatus === 'REJECTED' && item.rejectReason}}">
+        驳回原因：{{item.rejectReason}}
+      </view>
+
+      <view class="work-actions">
+        <text
+          class="work-date"
+          wx:if="{{item.reviewStatus !== 'PRIVATE' && item.reviewStatus !== 'REJECTED'}}"
+        >{{item.dateText}}</text>
+
+        <view class="action-btns">
+          <button
+            wx:if="{{!item.isText}}"
+            class="btn btn-outline btn-sm"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            data-url="{{item.coverUrl}}"
+            bindtap="onExport"
+          >导出图片</button>
+
+          <button
+            wx:if="{{item.reviewStatus === 'PRIVATE' || item.reviewStatus === 'REJECTED'}}"
+            class="btn btn-primary btn-sm"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            data-index="{{index}}"
+            bindtap="publish"
+          >{{item.reviewStatus === 'REJECTED' ? '重新投稿' : '投稿到画廊'}}</button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+</view>

@@ -1,0 +1,270 @@
+/* pages/recharge/recharge.wxss */
+.recharge-page {
+  padding-bottom: 40rpx;
+}
+
+/* 余额卡片 */
+.wallet-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  background: linear-gradient(135deg, #ffffff 0%, #f7f7fa 100%);
+  border-radius: 32rpx;
+  padding: 36rpx 32rpx;
+  margin-bottom: 32rpx;
+  box-shadow: 0 4rpx 24rpx rgba(0, 0, 0, 0.04),
+    0 0 0 1rpx rgba(0, 0, 0, 0.05);
+}
+.wallet-hero::after {
+  content: '';
+  position: absolute;
+  right: -80rpx;
+  top: -120rpx;
+  width: 360rpx;
+  height: 360rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 113, 227, 0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+.wallet-info {
+  position: relative;
+  z-index: 1;
+}
+.balance-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #6e6e73;
+}
+.balance-value {
+  font-size: 72rpx;
+  font-weight: 700;
+  letter-spacing: -2rpx;
+  line-height: 1.1;
+  color: #1d1d1f;
+  margin-top: 8rpx;
+}
+.balance-unit {
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #6e6e73;
+  margin-left: 8rpx;
+}
+.balance-note {
+  font-size: 22rpx;
+  color: #86868b;
+  margin-top: 10rpx;
+}
+.refresh-btn {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  padding: 16rpx 32rpx;
+  border-radius: 999rpx;
+  background: #f2f2f7;
+  color: #1d1d1f;
+  font-size: 26rpx;
+  font-weight: 500;
+}
+
+/* 套餐 */
+.pkg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+.pkg-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  background: #fff;
+  border-radius: 28rpx;
+  padding: 32rpx;
+  box-shadow: 0 4rpx 24rpx rgba(0, 0, 0, 0.04),
+    0 0 0 1rpx rgba(0, 0, 0, 0.05);
+}
+.pkg-card.hot {
+  box-shadow: 0 8rpx 28rpx rgba(0, 113, 227, 0.14),
+    inset 0 0 0 3rpx #0071e3;
+}
+.pkg-hot {
+  position: absolute;
+  top: 0;
+  right: 32rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 0 0 14rpx 14rpx;
+  background: #0071e3;
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+.pkg-main {
+  flex: 1;
+  min-width: 0;
+}
+.pkg-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.pkg-credits {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #0071e3;
+  margin-top: 10rpx;
+}
+.pkg-unit {
+  font-size: 22rpx;
+  color: #86868b;
+  margin-top: 6rpx;
+}
+.pkg-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14rpx;
+  flex-shrink: 0;
+}
+.pkg-price {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #1d1d1f;
+}
+
+/* 订单 */
+.order-card {
+  background: #fff;
+  border-radius: 28rpx;
+  padding: 28rpx 32rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 4rpx 24rpx rgba(0, 0, 0, 0.04),
+    0 0 0 1rpx rgba(0, 0, 0, 0.05);
+}
+.order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.order-pkg {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.status-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  margin-right: 8rpx;
+}
+.dot-gray { background: #86868b; }
+.dot-amber { background: #ff9500; }
+.dot-green { background: #34c759; }
+
+.order-amount {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1d1d1f;
+  margin-top: 14rpx;
+}
+.order-no {
+  font-size: 22rpx;
+  color: #86868b;
+  margin-top: 10rpx;
+  word-break: break-all;
+}
+.order-time {
+  font-size: 22rpx;
+  color: #aeaeb2;
+  margin-top: 6rpx;
+}
+.order-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+.order-actions .btn {
+  margin: 0;
+}
+
+.bottom-space {
+  height: 40rpx;
+}
+
+/* 收银台弹层 */
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 100;
+}
+.pay-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 101;
+  background: #fff;
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 36rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+}
+.sheet-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1d1d1f;
+  text-align: center;
+  margin-bottom: 28rpx;
+}
+.pay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.06);
+}
+.pay-label {
+  font-size: 26rpx;
+  color: #6e6e73;
+  flex-shrink: 0;
+}
+.pay-value {
+  font-size: 26rpx;
+  color: #1d1d1f;
+  text-align: right;
+  word-break: break-all;
+}
+.mono {
+  font-family: -apple-system, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 24rpx;
+}
+.pay-total {
+  text-align: center;
+  font-size: 56rpx;
+  font-weight: 700;
+  color: #1d1d1f;
+  margin: 28rpx 0 12rpx;
+}
+.sandbox-tip {
+  font-size: 24rpx;
+  color: #86868b;
+  text-align: center;
+  line-height: 1.5;
+  margin-bottom: 32rpx;
+}
+.sheet-actions {
+  display: flex;
+  gap: 20rpx;
+}
+.sheet-actions .btn {
+  flex: 1;
+  margin: 0;
+}

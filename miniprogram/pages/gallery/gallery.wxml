@@ -1,0 +1,87 @@
+<view class="gallery-page">
+  <!-- 分类 + 排序 -->
+  <view class="toolbar">
+    <scroll-view scroll-x class="cat-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="cat-chips">
+        <view
+          class="chip {{category === item.value ? 'active' : ''}}"
+          wx:for="{{categories}}"
+          wx:key="value"
+          data-value="{{item.value}}"
+          bindtap="selectCategory"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+
+    <view class="sort-segment">
+      <view
+        class="sort-item {{sort === item.value ? 'active' : ''}}"
+        wx:for="{{sorts}}"
+        wx:key="value"
+        data-value="{{item.value}}"
+        bindtap="selectSort"
+      >{{item.label}}</view>
+    </view>
+  </view>
+
+  <!-- 首次加载 -->
+  <view class="empty" wx:if="{{loading && items.length === 0}}">
+    <view class="empty-icon">⏳</view>
+    <view>加载中…</view>
+  </view>
+
+  <!-- 空状态 -->
+  <view class="empty" wx:elif="{{!loading && items.length === 0}}">
+    <view class="empty-icon">🎨</view>
+    <view>画廊还没有作品</view>
+    <view class="empty-desc">投稿并通过审核后，作品会出现在这里</view>
+  </view>
+
+  <!-- 瀑布流 -->
+  <view class="waterfall" wx:else>
+    <view
+      class="gallery-card"
+      wx:for="{{items}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="goDetail"
+    >
+      <image
+        wx:if="{{!item.isText && item.coverUrl}}"
+        class="card-img"
+        src="{{item.coverUrl}}"
+        mode="widthFix"
+      />
+      <view class="card-text" wx:else>
+        <text class="pill pill-gray type-badge">{{item.typeLabel}}</text>
+        <text class="card-text-content">{{item.textContent}}</text>
+      </view>
+
+      <view class="card-body">
+        <view class="card-title">{{item.title || '未命名作品'}}</view>
+        <view class="card-author">
+          <view class="avatar">{{item.avatarText}}</view>
+          <text class="author-name">{{item.authorNickname || '匿名创作者'}}</text>
+        </view>
+        <view class="card-stats">
+          <view
+            class="like-btn {{item.likedByMe ? 'liked' : ''}}"
+            catchtap="onLike"
+            data-id="{{item.id}}"
+            data-index="{{index}}"
+          >
+            <text class="like-icon">{{item.likedByMe ? '♥' : '♡'}}</text>
+            <text>{{item.likeCount || 0}}</text>
+          </view>
+          <text class="comment-count">评论 {{item.commentCount || 0}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部加载状态 -->
+  <view class="load-more" wx:if="{{items.length > 0}}">
+    <text wx:if="{{loading}}">加载中…</text>
+    <text wx:elif="{{noMore}}">— 已经到底啦 —</text>
+  </view>
+</view>

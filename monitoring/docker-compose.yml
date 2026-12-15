@@ -4,9 +4,9 @@ services:
     container_name: ai-design-mysql
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-ai_design}
-      MYSQL_USER: ${MYSQL_USER:-ai_design}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ai_design_pass}
+      MYSQL_DATABASE: jdbc:mysql://127.0.0.1:3306/ai_design?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      MYSQL_USER: ai_design
+      MYSQL_PASSWORD: ai_design_pass
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
     ports:
       - "${MYSQL_PORT:-3306}:3306"

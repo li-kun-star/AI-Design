@@ -1,0 +1,76 @@
+.login-page {
+  min-height: 100vh;
+  padding: 120rpx 48rpx 48rpx;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #6d5efc 0%, #8b5cf6 38%, #f5f6fa 38%);
+}
+
+.brand {
+  text-align: center;
+  margin-bottom: 56rpx;
+}
+
+.logo {
+  font-size: 96rpx;
+  line-height: 1;
+}
+
+.title {
+  color: #fff;
+  font-size: 44rpx;
+  font-weight: 700;
+  margin-top: 20rpx;
+}
+
+.subtitle {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 26rpx;
+  margin-top: 12rpx;
+}
+
+.form-card {
+  padding: 40rpx 32rpx;
+}
+
+.tabs {
+  display: flex;
+  margin-bottom: 36rpx;
+  border-bottom: 1rpx solid #eee;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  padding-bottom: 20rpx;
+  font-size: 30rpx;
+  color: #9aa0b4;
+  position: relative;
+}
+
+.tab.active {
+  color: #6d5efc;
+  font-weight: 600;
+}
+
+.tab.active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -1rpx;
+  transform: translateX(-50%);
+  width: 56rpx;
+  height: 6rpx;
+  border-radius: 3rpx;
+  background: #6d5efc;
+}
+
+.submit {
+  margin-top: 12rpx;
+}
+
+.tip {
+  text-align: center;
+  color: #9aa0b4;
+  font-size: 24rpx;
+  margin-top: 24rpx;
+}

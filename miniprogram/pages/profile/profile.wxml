@@ -1,0 +1,49 @@
+<view class="container">
+  <view class="card user-card">
+    <block wx:if="{{userInfo}}">
+      <image wx:if="{{userInfo.avatarUrl}}" class="avatar" src="{{avatarFullUrl}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar-default">👤</view>
+      <view class="user-info">
+        <view class="nickname">{{userInfo.nickname || userInfo.username}}</view>
+        <view class="muted">@{{userInfo.username}}</view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="avatar avatar-default">👤</view>
+      <view class="user-info">
+        <view class="nickname">未登录</view>
+        <view class="muted">登录后同步创作与额度</view>
+      </view>
+    </block>
+  </view>
+
+  <view class="card stats-card" wx:if="{{userInfo}}">
+    <view class="stat">
+      <view class="stat-num">{{userInfo.credits}}</view>
+      <view class="muted">剩余额度</view>
+    </view>
+    <view class="stat-divider"></view>
+    <view class="stat">
+      <view class="stat-num">{{myWorkCount}}</view>
+      <view class="muted">我的作品</view>
+    </view>
+  </view>
+
+  <view class="menu card" wx:if="{{userInfo}}">
+    <view class="menu-item" bindtap="onTapRecharge">
+      <text>额度充值</text><text class="arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="onTapOrders">
+      <text>我的订单</text><text class="arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="onTapMyWorks">
+      <text>我的作品</text><text class="arrow">›</text>
+    </view>
+    <view class="menu-item" bindtap="goGallery">
+      <text>灵感画廊</text><text class="arrow">›</text>
+    </view>
+  </view>
+
+  <button wx:if="{{!userInfo}}" class="btn-primary login-btn" bindtap="goLogin">去登录 / 注册</button>
+  <button wx:else class="logout-btn" bindtap="logout">退出登录</button>
+</view>

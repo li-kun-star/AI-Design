@@ -1,0 +1,38 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/login/login",
+    "pages/profile/profile",
+    "pages/studio/studio",
+    "pages/works/works",
+    "pages/recharge/recharge",
+    "pages/text/text",
+    "pages/gallery/gallery",
+    "pages/gallery-detail/gallery-detail"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#F5F5F7",
+    "navigationBarTitleText": "轻社交创意设计",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F5F5F7",
+    "enablePullDownRefresh": false
+  },
+  "tabBar": {
+    "color": "#9aa0b4",
+    "selectedColor": "#6d5efc",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

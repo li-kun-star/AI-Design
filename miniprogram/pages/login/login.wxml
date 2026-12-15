@@ -1,0 +1,26 @@
+<view class="login-page">
+  <view class="brand">
+    <view class="logo">🎨</view>
+    <view class="title">轻社交创意设计</view>
+    <view class="subtitle">AI 创作 · 实时协作 · 灵感社区</view>
+  </view>
+
+  <view class="card form-card">
+    <view class="tabs">
+      <view class="tab {{mode === 'login' ? 'active' : ''}}" data-mode="login" bindtap="switchMode">登录</view>
+      <view class="tab {{mode === 'register' ? 'active' : ''}}" data-mode="register" bindtap="switchMode">注册</view>
+    </view>
+
+    <input class="input-box" placeholder="用户名（3-32位字母/数字/下划线）"
+           value="{{username}}" data-field="username" bindinput="onInput" />
+    <input class="input-box" password placeholder="密码（6-32位）"
+           value="{{password}}" data-field="password" bindinput="onInput" />
+
+    <button class="btn-primary submit" loading="{{loading}}" bindtap="submit">
+      {{mode === 'login' ? '登 录' : '注册并登录'}}
+    </button>
+
+    <view class="tip" wx:if="{{mode === 'register'}}">注册即送 20 创作额度</view>
+    <view class="tip" wx:else>测试账号可直接注册，无需微信授权</view>
+  </view>
+</view>

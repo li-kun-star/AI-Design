@@ -1,0 +1,80 @@
+<view class="detail-page" wx:if="{{work}}">
+  <view class="detail-card">
+    <image
+      wx:if="{{!work.isText && work.coverUrl}}"
+      class="detail-img"
+      src="{{work.coverUrl}}"
+      mode="widthFix"
+      bindtap="previewImage"
+    />
+
+    <view class="detail-text" wx:else>
+      <text class="pill pill-gray type-badge">{{work.typeLabel}}</text>
+      <text class="detail-text-content">{{work.textContent}}</text>
+    </view>
+
+    <view class="detail-title">{{work.title || '未命名作品'}}</view>
+
+    <view class="detail-author">
+      <view class="avatar">{{work.avatarText}}</view>
+      <view class="author-meta">
+        <text class="author-name">{{work.authorNickname || '匿名创作者'}}</text>
+        <text class="author-time">{{work.dateText}}</text>
+      </view>
+      <text class="pill pill-blue" wx:if="{{work.styleName}}">{{work.styleName}}</text>
+    </view>
+
+    <view class="like-row">
+      <button
+        class="like-btn {{work.likedByMe ? 'liked' : ''}}"
+        hover-class="btn-hover"
+        loading="{{liking}}"
+        bindtap="onLike"
+      >{{work.likedByMe ? '♥ 已赞' : '♡ 点赞'}}（{{work.likeCount || 0}}）</button>
+    </view>
+  </view>
+
+  <view class="comments-card">
+    <view class="comments-title">评论（{{work.commentCount || comments.length}}）</view>
+
+    <view class="empty" wx:if="{{comments.length === 0}}">
+      <view class="empty-icon">💬</view>
+      <view>暂无评论，抢个沙发吧</view>
+    </view>
+
+    <view class="comment-item" wx:for="{{comments}}" wx:key="id">
+      <view class="avatar small">{{item.avatarText}}</view>
+      <view class="comment-body">
+        <view class="comment-head">
+          <text class="comment-author">{{item.authorNickname || '匿名用户'}}</text>
+          <text class="comment-time">{{item.dateText}}</text>
+        </view>
+        <view class="comment-content">{{item.content}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+
+  <!-- 底部评论输入栏 -->
+  <view class="comment-bar">
+    <input
+      class="comment-input"
+      placeholder="写下你的创意评价（1-300字）"
+      maxlength="300"
+      value="{{draft}}"
+      bindinput="onInput"
+      confirm-type="send"
+      bindconfirm="sendComment"
+    />
+    <view
+      class="send-btn {{draft.trim() ? 'active' : ''}}"
+      bindtap="sendComment"
+    >发送</view>
+  </view>
+</view>
+
+<view class="empty" wx:elif="{{!loading}}">
+  <view class="empty-icon">😵</view>
+  <view>作品不存在或未通过审核</view>
+</view>

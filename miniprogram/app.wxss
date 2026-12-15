@@ -1,0 +1,173 @@
+/* AI-Design 小程序全局样式，对齐网站 apple-design.css */
+page {
+  --bg-page: #F5F5F7;
+  --bg-surface: #FFFFFF;
+  --bg-secondary: #F2F2F7;
+  --bg-tertiary: #FAFAFC;
+
+  --ink-primary: #1D1D1F;
+  --ink-secondary: #6E6E73;
+  --ink-tertiary: #86868B;
+
+  --border-hairline: rgba(0, 0, 0, 0.065);
+
+  --accent: #0071E3;
+  --accent-hover: #0077ED;
+  --accent-active: #0066CC;
+  --accent-soft: rgba(0, 113, 227, 0.09);
+
+  --green: #248A3D;
+  --green-dot: #34C759;
+  --green-soft: rgba(52, 199, 89, 0.12);
+  --amber: #AD5700;
+  --amber-dot: #FF9500;
+  --amber-soft: rgba(255, 149, 0, 0.13);
+  --red: #D70015;
+  --red-dot: #FF3B30;
+  --red-soft: rgba(255, 59, 48, 0.10);
+
+  --r-sm: 16rpx;
+  --r-md: 22rpx;
+  --r-lg: 32rpx;
+  --r-pill: 999rpx;
+
+  --shadow-card: 0 4rpx 24rpx rgba(0, 0, 0, 0.04), 0 0 0 1rpx rgba(0, 0, 0, 0.05);
+
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-size: 28rpx;
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+}
+
+view, text, button, input, textarea, image, scroll-view {
+  box-sizing: border-box;
+}
+
+/* 布局 */
+.container { padding: 32rpx; }
+.flex { display: flex; align-items: center; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.flex-1 { flex: 1; min-width: 0; }
+
+/* 卡片 */
+.card {
+  background: var(--bg-surface);
+  border-radius: var(--r-lg);
+  padding: 32rpx;
+  box-shadow: var(--shadow-card);
+}
+.card-title { font-size: 32rpx; font-weight: 600; color: var(--ink-primary); }
+.card-sub { font-size: 24rpx; color: var(--ink-secondary); margin-top: 6rpx; }
+
+/* 文字 */
+.muted { color: var(--ink-tertiary); font-size: 24rpx; }
+.text-secondary { color: var(--ink-secondary); }
+.section-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  margin: 36rpx 0 20rpx;
+  color: var(--ink-primary);
+}
+
+/* 按钮（重置小程序 button 默认样式） */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  padding: 0 36rpx;
+  border-radius: var(--r-pill);
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 88rpx;
+  border: none;
+  margin: 0;
+}
+.btn::after { border: none; }
+.btn-hover { opacity: 0.85; transform: scale(0.98); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-secondary { background: var(--bg-secondary); color: var(--ink-primary); }
+.btn-tinted { background: var(--accent-soft); color: var(--accent); }
+.btn-outline {
+  background: #fff;
+  color: var(--ink-primary);
+  box-shadow: inset 0 0 0 1rpx var(--border-hairline);
+}
+.btn-danger-soft { background: var(--red-soft); color: var(--red); }
+.btn-success-soft { background: var(--green-soft); color: var(--green); }
+.btn-block { width: 100%; }
+.btn-sm { height: 64rpx; line-height: 64rpx; font-size: 26rpx; padding: 0 24rpx; }
+.btn[disabled] { opacity: 0.42; color: #fff; }
+
+/* 表单 */
+.field-label {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-bottom: 14rpx;
+}
+.input-box {
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+  padding: 0 28rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+.input-box input { flex: 1; height: 88rpx; font-size: 28rpx; color: var(--ink-primary); }
+.textarea-box {
+  background: var(--bg-secondary);
+  border-radius: var(--r-md);
+  padding: 24rpx 28rpx;
+  margin-bottom: 24rpx;
+}
+.textarea-box textarea { width: 100%; min-height: 160rpx; font-size: 28rpx; }
+
+/* 状态标签 */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6rpx 18rpx;
+  border-radius: var(--r-pill);
+  font-size: 22rpx;
+  font-weight: 500;
+}
+.pill-blue { background: var(--accent-soft); color: var(--accent); }
+.pill-green { background: var(--green-soft); color: var(--green); }
+.pill-amber { background: var(--amber-soft); color: var(--amber); }
+.pill-red { background: var(--red-soft); color: var(--red); }
+.pill-gray { background: rgba(118, 118, 128, 0.11); color: var(--ink-secondary); }
+
+/* 分段选择器 */
+.segmented {
+  display: inline-flex;
+  background: rgba(118, 118, 128, 0.11);
+  padding: 6rpx;
+  border-radius: 20rpx;
+}
+.segmented .seg-item {
+  padding: 12rpx 28rpx;
+  border-radius: 16rpx;
+  font-size: 26rpx;
+  color: var(--ink-secondary);
+}
+.segmented .seg-item.active {
+  background: #fff;
+  color: var(--ink-primary);
+  font-weight: 600;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+}
+
+/* 空状态 */
+.empty {
+  padding: 120rpx 40rpx;
+  text-align: center;
+  color: var(--ink-tertiary);
+  font-size: 26rpx;
+}
+.empty-icon { font-size: 80rpx; margin-bottom: 20rpx; opacity: 0.5; }
+
+/* 分割线 */
+.divider { height: 1rpx; background: var(--border-hairline); margin: 24rpx 0; }

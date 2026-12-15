@@ -6,8 +6,8 @@ spring:
     name: ai-design
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ai_design}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
-    username: ${MYSQL_USER:ai_design}
-    password: ${MYSQL_PASSWORD:ai_design_pass}
+    username: ai_design
+    password: ai_design_pass
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:

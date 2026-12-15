@@ -1,0 +1,108 @@
+<view class="container recharge-page">
+  <!-- 余额卡片 -->
+  <view class="wallet-hero">
+    <view class="wallet-info">
+      <view class="balance-label">当前可用创意点数</view>
+      <view class="balance-value">
+        {{credits}}<text class="balance-unit">点数</text>
+      </view>
+      <view class="balance-note">点数用于风格迁移、AI 建议与文本创作</view>
+    </view>
+    <view class="refresh-btn" hover-class="btn-hover" bindtap="refreshAll">刷新</view>
+  </view>
+
+  <!-- 套餐 -->
+  <view class="section-title">选择充值套餐</view>
+  <view class="pkg-list">
+    <view
+      class="pkg-card {{index === 1 ? 'hot' : ''}}"
+      wx:for="{{packages}}"
+      wx:key="id"
+    >
+      <view class="pkg-hot" wx:if="{{index === 1}}">最受欢迎</view>
+      <view class="pkg-main">
+        <view class="pkg-name">{{item.name}}</view>
+        <view class="pkg-credits">{{item.credits}} 创意点数</view>
+        <view class="pkg-unit">约 ¥{{item.unitPrice}} / 点</view>
+      </view>
+      <view class="pkg-right">
+        <view class="pkg-price">¥{{item.priceYuan}}</view>
+        <button
+          class="btn btn-primary btn-sm"
+          hover-class="btn-hover"
+          data-id="{{item.id}}"
+          bindtap="createOrder"
+        >立即充值</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 订单 -->
+  <view class="section-title">充值订单记录</view>
+
+  <view class="empty" wx:if="{{!loadingOrders && orders.length === 0}}">
+    <view class="empty-icon">🧾</view>
+    <view>暂无充值订单</view>
+  </view>
+
+  <view class="order-card" wx:for="{{orders}}" wx:key="id">
+    <view class="order-top">
+      <text class="order-pkg">{{item.packageName}}</text>
+      <view class="pill {{item.statusClass}}">
+        <view class="status-dot {{item.dotClass}}"></view>
+        <text>{{item.statusText}}</text>
+      </view>
+    </view>
+
+    <view class="order-amount">¥{{item.amountYuan}} · {{item.credits}} 点数</view>
+    <view class="order-no" data-no="{{item.orderNo}}" bindtap="copyOrderNo">
+      订单号：{{item.orderNo}}（点击复制）
+    </view>
+    <view class="order-time">{{item.createdText}}</view>
+
+    <view class="order-actions" wx:if="{{item.status === 'PENDING'}}">
+      <button
+        class="btn btn-outline btn-sm"
+        hover-class="btn-hover"
+        data-no="{{item.orderNo}}"
+        bindtap="cancelOrder"
+      >取消订单</button>
+      <button
+        class="btn btn-primary btn-sm"
+        hover-class="btn-hover"
+        data-index="{{index}}"
+        bindtap="openPay"
+      >去支付</button>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+</view>
+
+<!-- 收银台弹层 -->
+<view class="mask" wx:if="{{payVisible}}" bindtap="closePay"></view>
+<view class="pay-sheet" wx:if="{{payVisible}}">
+  <view class="sheet-title">支付收银台</view>
+
+  <view class="pay-row">
+    <text class="pay-label">订单编号</text>
+    <text class="pay-value mono">{{pending.orderNo}}</text>
+  </view>
+  <view class="pay-row">
+    <text class="pay-label">所选套餐</text>
+    <text class="pay-value">{{pending.packageName}}（{{pending.credits}} 点数）</text>
+  </view>
+
+  <view class="pay-total">¥{{pending.amountYuan}}</view>
+  <view class="sandbox-tip">测试沙箱支付：点击下方按钮模拟支付成功，点数将实时到账。</view>
+
+  <view class="sheet-actions">
+    <button class="btn btn-secondary" hover-class="btn-hover" bindtap="closePay">稍后支付</button>
+    <button
+      class="btn btn-primary"
+      hover-class="btn-hover"
+      loading="{{paying}}"
+      bindtap="confirmPay"
+    >确认完成支付</button>
+  </view>
+</view>

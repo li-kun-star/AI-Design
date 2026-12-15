@@ -1,0 +1,152 @@
+<view class="container studio-page">
+  <!-- 剩余点数 -->
+  <view class="credit-bar">
+    <text class="credit-label">剩余创意点数</text>
+    <text class="credit-num">{{credits}}</text>
+  </view>
+
+  <!-- 1. 原始图像 -->
+  <view class="card">
+    <view class="field-label">
+      <text>1. 原始图像</text>
+      <text class="field-hint">JPG/PNG/WEBP ≤10MB</text>
+    </view>
+    <view class="dropzone {{imagePath ? 'has-image' : ''}}" bindtap="chooseImage">
+      <block wx:if="{{imagePath}}">
+        <image class="preview-img" src="{{imagePath}}" mode="aspectFill" />
+        <view class="preview-mask">
+          <text class="file-name">{{imageName || '已选择图像'}}</text>
+          <text class="change-link">更换图片</text>
+        </view>
+      </block>
+      <view wx:else class="drop-empty">
+        <view class="upload-icon">↑</view>
+        <view class="upload-title">点击上传图片</view>
+        <view class="upload-sub">支持 JPG、PNG、WEBP，最大 10MB</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 2. 艺术风格 -->
+  <view class="card">
+    <view class="field-label">
+      <text>2. 艺术风格模板</text>
+      <text class="field-hint">{{selectedStyleName || '请选择风格'}}</text>
+    </view>
+    <view class="style-grid">
+      <view
+        class="style-tile {{selectedStyleId === item.id ? 'active' : ''}}"
+        wx:for="{{styles}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="selectStyle"
+      >
+        <image class="style-thumb" src="{{item.coverUrl}}" mode="aspectFill" />
+        <view class="style-name-row">
+          <text class="style-name">{{item.name}}</text>
+          <view class="style-check" wx:if="{{selectedStyleId === item.id}}">✓</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 3. 标题 -->
+  <view class="card">
+    <view class="field-label">
+      <text>3. 作品标题（可选）</text>
+    </view>
+    <view class="input-box">
+      <input
+        placeholder="例如：雨夜霓虹街角"
+        maxlength="100"
+        value="{{title}}"
+        bindinput="onTitleInput"
+      />
+    </view>
+  </view>
+
+  <!-- 操作按钮 -->
+  <button
+    class="btn btn-primary btn-block"
+    hover-class="btn-hover"
+    loading="{{transferring}}"
+    disabled="{{!imagePath || !selectedStyleId || transferring}}"
+    bindtap="generate"
+  >{{transferring ? '正在生成…' : '生成风格化作品 · 消耗 2 点数'}}</button>
+
+  <button
+    class="btn btn-secondary btn-block advice-btn"
+    hover-class="btn-hover"
+    loading="{{advising}}"
+    disabled="{{!imagePath || advising}}"
+    bindtap="getAdvice"
+  >智能配色与构图建议 · 消耗 1 点数</button>
+
+  <!-- 生成结果 -->
+  <view class="card result-card" wx:if="{{resultWork}}">
+    <view class="result-head">
+      <view class="flex-1">
+        <view class="card-title">生成预览</view>
+        <view class="card-sub">风格：{{resultWork.styleName || selectedStyleName}}</view>
+      </view>
+      <view class="segmented">
+        <view
+          class="seg-item {{compareMode === 'result' ? 'active' : ''}}"
+          data-mode="result"
+          bindtap="switchCompare"
+        >结果</view>
+        <view
+          class="seg-item {{compareMode === 'source' ? 'active' : ''}}"
+          data-mode="source"
+          bindtap="switchCompare"
+        >原图</view>
+      </view>
+    </view>
+
+    <image
+      class="result-img"
+      src="{{compareMode === 'result' ? resultImageUrl : sourceImageUrl}}"
+      mode="widthFix"
+      bindtap="previewResult"
+    />
+
+    <view class="result-actions">
+      <button class="btn btn-tinted btn-sm" hover-class="btn-hover" bindtap="saveResult">保存到相册</button>
+      <button class="btn btn-outline btn-sm" hover-class="btn-hover" bindtap="previewResult">查看大图</button>
+    </view>
+  </view>
+
+  <!-- AI 设计建议 -->
+  <view class="card advice-card" wx:if="{{advice}}">
+    <view class="card-title">AI 配色与构图建议</view>
+    <view class="advice-tip">点击色卡可复制色值</view>
+
+    <view class="swatch-list">
+      <view
+        class="swatch"
+        wx:for="{{advice.colors}}"
+        wx:key="hex"
+        data-hex="{{item.hex}}"
+        bindtap="copyHex"
+      >
+        <view class="swatch-color" style="background:{{item.hex}}"></view>
+        <view class="swatch-meta">
+          <view class="swatch-top">
+            <text class="swatch-hex">{{item.hex}}</text>
+            <text class="pill pill-gray">{{item.roleLabel}}</text>
+          </view>
+          <view class="swatch-usage">{{item.usage}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="tips" wx:if="{{advice.compositionTips.length}}">
+      <view class="tip-row" wx:for="{{advice.compositionTips}}" wx:key="index">
+        <text class="tip-num">{{index + 1}}</text>
+        <text class="tip-text">{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+</view>

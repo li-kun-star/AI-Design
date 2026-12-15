@@ -1,0 +1,95 @@
+.style-scroll {
+  white-space: nowrap;
+  margin: 0 -24rpx;
+  padding: 0 24rpx;
+}
+
+.style-item {
+  display: inline-block;
+  width: 180rpx;
+  margin-right: 20rpx;
+  vertical-align: top;
+}
+
+.style-cover {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 20rpx;
+  background: #e9ebf2;
+}
+
+.style-name {
+  font-size: 24rpx;
+  text-align: center;
+  margin-top: 12rpx;
+  color: #3a3f52;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.waterfall {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.work-card {
+  width: 340rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+  box-shadow: 0 8rpx 24rpx rgba(31, 36, 48, 0.06);
+}
+
+.work-img {
+  width: 100%;
+  display: block;
+  background: #e9ebf2;
+}
+
+.text-work {
+  padding: 24rpx;
+  font-size: 26rpx;
+  color: #4a5066;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  min-height: 160rpx;
+  box-sizing: border-box;
+}
+
+.work-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  padding: 16rpx 20rpx 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.work-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12rpx 20rpx 20rpx;
+  font-size: 22rpx;
+  color: #9aa0b4;
+}
+
+.author {
+  max-width: 160rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  text-align: center;
+  color: #9aa0b4;
+  padding: 80rpx 0;
+  font-size: 26rpx;
+}

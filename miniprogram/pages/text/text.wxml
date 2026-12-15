@@ -1,0 +1,131 @@
+<view class="container text-page">
+  <!-- 点数 -->
+  <view class="credit-bar">
+    <text class="credit-label">剩余创意点数</text>
+    <text class="credit-num">{{credits}}</text>
+  </view>
+
+  <!-- 类型 -->
+  <view class="card">
+    <view class="field-label">
+      <text>创作类型</text>
+    </view>
+    <view class="segmented block-segmented">
+      <view
+        class="seg-item {{category === 'STORY' ? 'active' : ''}}"
+        data-value="STORY"
+        bindtap="switchCategory"
+      >创意故事</view>
+      <view
+        class="seg-item {{category === 'COPYWRITING' ? 'active' : ''}}"
+        data-value="COPYWRITING"
+        bindtap="switchCategory"
+      >社媒文案</view>
+    </view>
+  </view>
+
+  <!-- 关键词 -->
+  <view class="card">
+    <view class="field-label">
+      <text>关键词</text>
+      <text class="field-hint">{{keywords.length}} / 5 个（单个 ≤20 字）</text>
+    </view>
+
+    <view class="kw-input-row">
+      <input
+        class="kw-input"
+        placeholder="输入关键词，回车添加"
+        maxlength="20"
+        value="{{keywordInput}}"
+        bindinput="onKeywordInput"
+        bindconfirm="addKeyword"
+        confirm-type="done"
+      />
+      <view class="kw-add" hover-class="btn-hover" bindtap="addKeyword">添加</view>
+    </view>
+
+    <view class="kw-tags" wx:if="{{keywords.length}}">
+      <view class="kw-tag" wx:for="{{keywords}}" wx:key="*this">
+        <text>{{item}}</text>
+        <view class="kw-remove" data-index="{{index}}" bindtap="removeKeyword">×</view>
+      </view>
+    </view>
+
+    <view class="preset-row">
+      <text class="preset-label">灵感推荐：</text>
+      <view
+        class="preset-chip"
+        wx:for="{{presets}}"
+        wx:key="*this"
+        data-kw="{{item}}"
+        bindtap="quickAdd"
+      >+ {{item}}</view>
+    </view>
+  </view>
+
+  <!-- 补充语境 -->
+  <view class="card">
+    <view class="field-label">
+      <text>补充语境（可选）</text>
+      <text class="field-hint">{{contextNote.length}} / 100</text>
+    </view>
+    <view class="textarea-box">
+      <textarea
+        placeholder="例如：面向年轻设计师群体的克制温暖叙事风格"
+        maxlength="100"
+        value="{{contextNote}}"
+        bindinput="onContextInput"
+        auto-height
+      />
+    </view>
+  </view>
+
+  <button
+    class="btn btn-primary btn-block"
+    hover-class="btn-hover"
+    loading="{{generating}}"
+    disabled="{{keywords.length === 0 || generating}}"
+    bindtap="generate"
+  >{{generating ? '正在创作…' : '生成创意内容 · 消耗 1 点数'}}</button>
+
+  <!-- 稿纸 -->
+  <view class="card paper-card" wx:if="{{generatedText}}">
+    <view class="paper-head">
+      <view class="card-title">创作稿纸</view>
+      <view class="paper-actions">
+        <button
+          class="btn btn-secondary btn-sm"
+          hover-class="btn-hover"
+          loading="{{generating}}"
+          bindtap="generate"
+        >重新生成</button>
+        <button class="btn btn-outline btn-sm" hover-class="btn-hover" bindtap="copyText">复制</button>
+        <button class="btn btn-primary btn-sm" hover-class="btn-hover" bindtap="openSave">保存到作品</button>
+      </view>
+    </view>
+
+    <textarea
+      class="paper-editor"
+      value="{{generatedText}}"
+      bindinput="onEditText"
+      maxlength="5000"
+      auto-height
+      placeholder="在这里继续润色你的内容…"
+    />
+
+    <view class="paper-footer">
+      <text>类型：{{category === 'STORY' ? '创意故事' : '社媒文案'}}</text>
+      <text>{{generatedText.length}} / 5000 字</text>
+    </view>
+  </view>
+
+  <view class="card" wx:else>
+    <view class="empty">
+      <view class="empty-icon">📝</view>
+      <view>空白稿纸已就绪</view>
+      <view class="empty-desc">添加 1–5 个关键词并点击生成，AI 将为你撰写故事或文案</view>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+</view>
